@@ -10,7 +10,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Schibsted+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
 /* Plan: mesa color papel salvia y tinta azul de naipe; un solo golpe de oro, en el naipe de la mano en juego. Display Bricolage Grotesque, texto Schibsted Grotesk. Una columna de teléfono, 560px de máximo. */
-:root{--mesa:#e8ede4;--carta:#fbfcf7;--tinta:#17223b;--tinta-2:#566079;--raya:#c8d0c4;--oro:#e8b004;--sobre-oro:#17223b;--basto:#1c7446;--copa:#b93424;--espada:#2b59ad;--display:"Bricolage Grotesque","Arial Narrow",system-ui,sans-serif;--texto:"Schibsted Grotesk",system-ui,-apple-system,"Segoe UI",sans-serif;color-scheme:light}
+:root{--ficha:#ffffff;--mesa:#e8ede4;--carta:#fbfcf7;--tinta:#17223b;--tinta-2:#566079;--raya:#c8d0c4;--oro:#e8b004;--sobre-oro:#17223b;--basto:#1c7446;--copa:#b93424;--espada:#2b59ad;--display:"Bricolage Grotesque","Arial Narrow",system-ui,sans-serif;--texto:"Schibsted Grotesk",system-ui,-apple-system,"Segoe UI",sans-serif;color-scheme:light}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--mesa:#0e162a;--carta:#19233f;--tinta:#eceee3;--tinta-2:#a3acc3;--raya:#2e3b61;--oro:#f0bc1e;--sobre-oro:#131b31;--basto:#5cc48d;--copa:#f07f70;--espada:#86aaf0;color-scheme:dark}}
 :root[data-theme="dark"]{--mesa:#0e162a;--carta:#19233f;--tinta:#eceee3;--tinta-2:#a3acc3;--raya:#2e3b61;--oro:#f0bc1e;--sobre-oro:#131b31;--basto:#5cc48d;--copa:#f07f70;--espada:#86aaf0;color-scheme:dark}
 *,*::before,*::after{box-sizing:border-box}
@@ -177,8 +177,8 @@ button{cursor:pointer;touch-action:manipulation}
 .handinfo h2{font-size:22px;font-weight:700}
 .triunfo{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .triunfo>span{font-weight:600;font-size:14px;margin-right:4px}
-.palo{min-height:40px;padding:0 12px 0 10px;border-radius:999px;border:1.5px solid var(--raya);background:transparent;display:inline-flex;align-items:center;gap:6px;font-weight:600;font-size:14px}
-.palo i{width:10px;height:10px;border-radius:50%;background:var(--c);box-shadow:0 0 0 1.5px var(--carta)}
+.palo{min-height:40px;padding:0 12px 0 8px;border-radius:999px;border:1.5px solid var(--raya);background:transparent;display:inline-flex;align-items:center;gap:6px;font-weight:600;font-size:14px}
+.em{flex:none;display:inline-grid;place-items:center;min-width:22px;height:22px;border-radius:5px;background:var(--ficha);font-size:14px;line-height:1}
 .palo[aria-pressed="true"]{border-color:var(--tinta);background:var(--tinta);color:var(--carta)}
 .rows{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
 .rows li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid var(--raya)}
@@ -243,6 +243,8 @@ button{cursor:pointer;touch-action:manipulation}
 .sheet tbody th{font-weight:400}
 .sheet td b{display:block;font:700 16px/1.2 var(--display)}
 .sheet small{display:block;color:var(--tinta-2);font-size:12px}
+.sheet .trt{display:flex;align-items:center;gap:5px;color:var(--tinta);font-weight:600}
+.sheet .trt .em{min-width:18px;height:18px;font-size:11px}
 .sheet td.ok b{color:var(--basto)}
 .sheet td.bad b{color:var(--copa)}
 .sheet tfoot th,.sheet tfoot td{font:800 17px var(--display);border-bottom:0}
@@ -251,7 +253,7 @@ button{cursor:pointer;touch-action:manipulation}
 </style>
   <div class="card">
     <h2>Planilla</h2>
-    <p class="hint">Debajo de cada puntaje van las bazas pedidas y las hechas. Tocá una mano para corregirla.</p>
+    <p class="hint">En cada mano queda anotado el triunfo que tocó. Debajo de cada puntaje van las bazas pedidas y las hechas. Tocá una mano para corregirla.</p>
     <div class="scroll"><table class="sheet" id="sheet"></table></div>
   </div>
 </section>
@@ -260,7 +262,7 @@ button{cursor:pointer;touch-action:manipulation}
 
 <script>
 const KEY='basas-anotador-v1';
-const PALOS={esp:[['Oro','--oro'],['Copa','--copa'],['Espada','--espada'],['Basto','--basto']],poker:[['Corazón','--copa'],['Diamante','--copa'],['Trébol','--tinta'],['Pica','--tinta']]};
+const PALOS={esp:[['Oro','🪙'],['Copa','🏆'],['Espada','🗡️'],['Basto','🪵']],poker:[['Corazón','♥️'],['Diamante','♦️'],['Trébol','♣️'],['Pica','♠️']]};
 const palos=d=>PALOS[d==='poker'?'poker':'esp'];
 const deckSize=d=>d==='poker'?52:40;
 const $=id=>document.getElementById(id);
@@ -356,7 +358,8 @@ function renderSetup(){const n=S.players.length;
 /* Mano en juego */
 function head(r,title,sub){const c=cardsAt(r);
   return `<div class="hand"><div class="naipe"><b>${c}</b><span>${pl(c,'carta','cartas')}</span></div><div class="handinfo"><p class="eyebrow">Mano ${r+1} de ${SEQ().length}</p><h2>${title}</h2><p class="hint">${sub}</p></div></div>`;}
-function triunfo(tr){return `<div class="triunfo" role="group" aria-label="Triunfo de esta mano"><span>Triunfo</span>${palos(G().cfg.deck).map(([p,v])=>`<button type="button" class="palo" style="--c:var(${v})" data-act="tr" data-s="${p}" data-fk="tr${p}" aria-pressed="${tr===p}"><i></i>${p}</button>`).join('')}</div>`;}
+function triunfo(tr,act){act=act||'tr';return `<div class="triunfo" role="group" aria-label="Triunfo de esta mano"><span>Triunfo</span>${palos(G().cfg.deck).map(([p,v])=>`<button type="button" class="palo" data-act="${act}" data-s="${p}" data-fk="${act}${p}" aria-pressed="${tr===p}"><span class="em" aria-hidden="true">${v}</span>${p}</button>`).join('')}</div>`;}
+function trTag(tr){const f=tr&&palos(G().cfg.deck).find(x=>x[0]===tr);return f?`<small class="trt"><span class="em" aria-hidden="true">${f[1]}</span>${f[0]}</small>`:'<small>sin triunfo</small>';}
 function bidsPanel(){const g=G(),r=g.rounds.length,c=cardsAt(r),cur=g.cur,d=dealerAt(r),tot=sum(cur.bids),f=c-(tot-cur.bids[d]),lock=g.cfg.lock,blocked=lock&&tot===c;
   const rows=orderAt(r).map((i,k)=>{const note=i===d?'reparte y pide al final':k===0?'abre la mano':'';
     const warn=i===d&&lock&&f>=0&&f<=c?`<small class="warn">No puede pedir ${f}</small>`:'';
@@ -367,11 +370,11 @@ function madePanel(){const g=G(),r=g.rounds.length,c=cardsAt(r),cur=g.cur,d=deal
   const rows=orderAt(r).map(i=>{const b=cur.bids[i],m=cur.made[i],ok=b===m;
     return `<li><div class="who"><strong>${esc(g.names[i])}</strong><small>pidió ${b}</small><span class="chip ${ok?'ok':'bad'}">${ok?'Cumplió':'Se pudrió'} · ${fmt(pts(b,m,g.cfg))}</span></div>${step('made',i,m,0,c,'Bazas que hizo '+g.names[i])}</li>`;}).join('');
   const tally=diff===0?`<p class="tally ok">Las ${c} ${pl(c,'baza está anotada','bazas están anotadas')}.</p>`:diff>0?`<p class="tally bad">Falta anotar ${diff} ${pl(diff,'baza','bazas')}.</p>`:`<p class="tally bad">Hay ${-diff} ${pl(-diff,'baza','bazas')} de más.</p>`;
-  return head(r,'¿Cuántas bazas hizo cada uno?',cur.tr?`Triunfo: ${cur.tr}. Reparte ${esc(g.names[d])}.`:`Reparte ${esc(g.names[d])}.`)+`<ul class="rows">${rows}</ul><div class="foot">${tally}<div class="btns"><button type="button" class="btn quiet" data-act="to-bids" data-fk="back">Cambiar lo pedido</button><button type="button" class="btn primary" data-act="close" data-fk="close"${diff!==0?' disabled':''}>Cerrar la mano</button></div></div>`;}
+  return head(r,'¿Cuántas bazas hizo cada uno?',`Reparte ${esc(g.names[d])}.`)+triunfo(cur.tr)+`<ul class="rows">${rows}</ul><div class="foot">${tally}<div class="btns"><button type="button" class="btn quiet" data-act="to-bids" data-fk="back">Cambiar lo pedido</button><button type="button" class="btn primary" data-act="close" data-fk="close"${diff!==0?' disabled':''}>Cerrar la mano</button></div></div>`;}
 function editPanel(){const g=G(),e=g.edit,c=cardsAt(e.i),diff=c-sum(e.made);
   const rows=g.names.map((nm,i)=>`<li class="erow"><strong>${esc(nm)}</strong><div class="pair"><div><span>Pidió</span>${step('ebids',i,e.bids[i],0,c,'Bazas que pidió '+nm,true)}</div><div><span>Hizo</span>${step('emade',i,e.made[i],0,c,'Bazas que hizo '+nm,true)}</div></div></li>`).join('');
   const tally=diff===0?`<p class="tally ok">Las bazas hechas suman ${c}.</p>`:`<p class="tally bad">Las bazas hechas tienen que sumar ${c}. ${diff>0?'Faltan '+diff:'Sobran '+(-diff)}.</p>`;
-  return head(e.i,'Corregir esta mano','Los totales se recalculan al guardar.')+`<ul class="rows">${rows}</ul><div class="foot">${tally}<div class="btns"><button type="button" class="btn quiet" data-act="edit-cancel" data-fk="ec">Cancelar</button><button type="button" class="btn primary" data-act="edit-save" data-fk="es"${diff!==0?' disabled':''}>Guardar</button></div></div>`;}
+  return head(e.i,'Corregir esta mano','Los totales se recalculan al guardar.')+triunfo(e.tr,'etr')+`<ul class="rows">${rows}</ul><div class="foot">${tally}<div class="btns"><button type="button" class="btn quiet" data-act="edit-cancel" data-fk="ec">Cancelar</button><button type="button" class="btn primary" data-act="edit-save" data-fk="es"${diff!==0?' disabled':''}>Guardar</button></div></div>`;}
 function finalPanel(){const {t}=totals(),mx=Math.max(...t),w=G().names.filter((_,i)=>t[i]===mx).map(esc);
   const title=w.length===1?`Ganó ${w[0]} con ${neg(mx)} ${pl(mx,'punto','puntos')}`:`Empate entre ${lista(w)} con ${neg(mx)} ${pl(mx,'punto','puntos')}`;
   return `<div class="final"><p class="eyebrow">Partida terminada</p><h2>${title}</h2><p class="hint">Abajo queda la planilla completa. Todavía se puede corregir una mano.</p><div class="btns"><button type="button" class="btn primary" data-act="again" data-fk="ag">Otra con los mismos</button><button type="button" class="btn quiet" data-act="to-setup" data-fk="ts">Cambiar jugadores o reglas</button></div></div>`;}
@@ -387,7 +390,7 @@ function renderGame(){const g=G(),s=SEQ(),r=g.rounds.length,n=N();
   const idx=t.map((_,i)=>i).sort((a,b)=>t[b]-t[a]||a-b);let pos=0;
   $('pos').innerHTML=idx.map((i,k)=>{if(k===0||t[i]!==t[idx[k-1]])pos=k+1;
     return `<li class="${r>0&&pos===1?'lead':''}"><span class="p">${pos}</span><span class="nm"><strong>${esc(g.names[i])}</strong><small>${r?`cumplió ${h[i]} de ${r}`:'todavía sin manos'}</small></span><span class="d">${last[i]!=null?`<span class="vh">Última mano: </span>${fmt(last[i])}`:''}</span><span class="t">${neg(t[i])}</span></li>`;}).join('');
-  const body=g.rounds.map((rd,ri)=>`<tr><th scope="row"><button type="button" class="link" data-act="edit" data-i="${ri}" data-fk="ed${ri}" aria-label="Corregir la mano ${ri+1}">Mano ${ri+1}</button><small>${cardsAt(ri)} ${pl(cardsAt(ri),'carta','cartas')}</small></th>${rd.bids.map((b,i)=>{const m=rd.made[i];return `<td class="${b===m?'ok':'bad'}"><b>${fmt(pts(b,m,g.cfg))}</b><small>${b} / ${m}</small></td>`;}).join('')}</tr>`).join('')||`<tr><td class="empty" colspan="${n+1}">Todavía no se cerró ninguna mano.</td></tr>`;
+  const body=g.rounds.map((rd,ri)=>`<tr><th scope="row"><button type="button" class="link" data-act="edit" data-i="${ri}" data-fk="ed${ri}" aria-label="Corregir la mano ${ri+1}">Mano ${ri+1}</button><small>${cardsAt(ri)} ${pl(cardsAt(ri),'carta','cartas')}</small>${trTag(rd.tr)}</th>${rd.bids.map((b,i)=>{const m=rd.made[i];return `<td class="${b===m?'ok':'bad'}"><b>${fmt(pts(b,m,g.cfg))}</b><small>${b} / ${m}</small></td>`;}).join('')}</tr>`).join('')||`<tr><td class="empty" colspan="${n+1}">Todavía no se cerró ninguna mano.</td></tr>`;
   $('sheet').innerHTML=`<thead><tr><th scope="col">Mano</th>${g.names.map(x=>`<th scope="col">${esc(x)}</th>`).join('')}</tr></thead><tbody>${body}</tbody><tfoot><tr><th scope="row">Total</th>${t.map(x=>`<td>${neg(x)}</td>`).join('')}</tr></tfoot>`;}
 
 function render(){const fk=document.activeElement&&document.activeElement.dataset?document.activeElement.dataset.fk:null;
@@ -417,12 +420,13 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(
   else if(a==='cu-pop'){S.cfg.custom.pop();}
   else if(a==='cu-clear'){S.cfg.custom=[];}
   else if(a==='tr'){g.cur.tr=g.cur.tr===b.dataset.s?null:b.dataset.s;}
+  else if(a==='etr'){g.edit.tr=g.edit.tr===b.dataset.s?null:b.dataset.s;}
   else if(a==='to-made'){g.cur.made=g.cur.bids.slice();g.cur.phase='made';}
   else if(a==='to-bids'){g.cur.phase='bids';}
   else if(a==='close'){const c=cardsAt(g.rounds.length);if(sum(g.cur.made)!==c)return;
     g.rounds.push({bids:g.cur.bids,made:g.cur.made,tr:g.cur.tr});g.cur=g.rounds.length<SEQ().length?newCur(N()):null;top=true;}
-  else if(a==='edit'){const i=+b.dataset.i,rd=g.rounds[i];g.edit={i,bids:rd.bids.slice(),made:rd.made.slice()};top=true;}
-  else if(a==='edit-save'){const ed=g.edit;if(sum(ed.made)!==cardsAt(ed.i))return;g.rounds[ed.i].bids=ed.bids;g.rounds[ed.i].made=ed.made;g.edit=null;}
+  else if(a==='edit'){const i=+b.dataset.i,rd=g.rounds[i];g.edit={i,bids:rd.bids.slice(),made:rd.made.slice(),tr:rd.tr||null};top=true;}
+  else if(a==='edit-save'){const ed=g.edit;if(sum(ed.made)!==cardsAt(ed.i))return;g.rounds[ed.i].bids=ed.bids;g.rounds[ed.i].made=ed.made;g.rounds[ed.i].tr=ed.tr||null;g.edit=null;}
   else if(a==='edit-cancel'){g.edit=null;}
   else if(a==='ask-end'){ask='end';top=true;}
   else if(a==='end-no'){ask=null;}
