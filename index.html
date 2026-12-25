@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="es-AR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Anotador de Basas</title>
+<meta name="claude:search" content="Anotador de puntos para el juego de cartas Basas, también llamado La Podrida, Pocha u Oh Hell. Se cargan los jugadores y las reglas, y en cada mano se anota cuántas bazas pidió e hizo cada uno; la página calcula el puntaje, las posiciones y la planilla. Pensado para el teléfono, en una sola columna, con tema claro y oscuro.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Schibsted+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Plan: mesa color papel salvia y tinta azul de naipe; un solo golpe de oro, en el naipe de la mano en juego. Display Bricolage Grotesque, texto Schibsted Grotesk. Una columna de teléfono, 560px de máximo. */
+:root{--mesa:#e8ede4;--carta:#fbfcf7;--tinta:#17223b;--tinta-2:#566079;--raya:#c8d0c4;--oro:#e8b004;--sobre-oro:#17223b;--basto:#1c7446;--copa:#b93424;--espada:#2b59ad;--display:"Bricolage Grotesque","Arial Narrow",system-ui,sans-serif;--texto:"Schibsted Grotesk",system-ui,-apple-system,"Segoe UI",sans-serif;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--mesa:#0e162a;--carta:#19233f;--tinta:#eceee3;--tinta-2:#a3acc3;--raya:#2e3b61;--oro:#f0bc1e;--sobre-oro:#131b31;--basto:#5cc48d;--copa:#f07f70;--espada:#86aaf0;color-scheme:dark}}
+:root[data-theme="dark"]{--mesa:#0e162a;--carta:#19233f;--tinta:#eceee3;--tinta-2:#a3acc3;--raya:#2e3b61;--oro:#f0bc1e;--sobre-oro:#131b31;--basto:#5cc48d;--copa:#f07f70;--espada:#86aaf0;color-scheme:dark}
+*,*::before,*::after{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--mesa);color:var(--tinta);font:16px/1.45 var(--texto);-webkit-text-size-adjust:100%}
+main{max-width:560px;margin:0 auto;padding:16px 16px 48px;display:flex;flex-direction:column;gap:18px}
+h1,h2,h3,p{margin:0}
+h1,h2,h3{font-family:var(--display);text-wrap:balance;line-height:1.1}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;touch-action:manipulation}
+:focus-visible{outline:3px solid var(--espada);outline-offset:2px}
+[hidden]{display:none!important}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.eyebrow{font-size:12px;letter-spacing:.08em;text-transform:uppercase;font-weight:600;color:var(--tinta-2)}
+.hint{font-size:13.5px;color:var(--tinta-2)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+
+<style>
+.top{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;padding-top:4px}
+.top h1{font-size:46px;font-weight:800;letter-spacing:-.03em}
+.btn{min-height:46px;padding:0 16px;border-radius:10px;border:1.5px solid var(--tinta);background:transparent;font-weight:600;transition:transform .08s}
+.btn:active{transform:scale(.98)}
+.btn.primary{background:var(--tinta);color:var(--carta)}
+.btn.quiet{border-color:var(--raya)}
+.btn.danger{background:var(--copa);border-color:var(--copa);color:var(--carta)}
+.btn.big{min-height:54px;font-size:18px}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.small{min-height:40px;padding:0 12px;font-size:14px}
+</style>
+<header class="top">
+  <div>
+    <p class="eyebrow">Anotador de</p>
+    <h1>Basas</h1>
+  </div>
+  <button type="button" class="btn quiet small" id="end-btn" data-act="ask-end" data-fk="endbtn" hidden>Terminar partida</button>
+</header>
+
+<style>
+.stack{display:flex;flex-direction:column;gap:18px}
+.card{background:var(--carta);border:1px solid var(--raya);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:14px}
+.card>h2{font-size:22px;font-weight:700}
+.plist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.plist li{display:flex;gap:8px;align-items:center}
+.plist .n{flex:none;width:20px;font:700 16px var(--display);color:var(--tinta-2);font-variant-numeric:tabular-nums}
+.inp{flex:1;min-width:0;min-height:46px;padding:0 12px;border-radius:10px;border:1.5px solid var(--raya);background:var(--mesa);color:var(--tinta)}
+.field .inp{flex:none;width:100%}
+.plist .x{flex:none;width:46px;height:46px;border-radius:10px;border:1.5px solid var(--raya);background:transparent;font:500 24px/1 var(--display)}
+.field{display:flex;flex-direction:column;gap:6px;min-width:0}
+.field>label,.field>.lab{font-weight:600;font-size:15px}
+.check{display:flex;gap:10px;align-items:flex-start;font-weight:600;font-size:15px}
+.check input{flex:none;width:22px;height:22px;margin:1px 0 0;accent-color:var(--tinta)}
+.check small{display:block;font-weight:400}
+.duo{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:end}
+.step{display:inline-flex;align-items:center;align-self:flex-start;flex:none;border:1.5px solid var(--tinta);border-radius:12px;overflow:hidden;background:var(--carta)}
+.step button{width:46px;height:46px;border:0;background:transparent;font:700 24px/1 var(--display)}
+.step button:active{background:var(--raya)}
+.step button:disabled{opacity:.3;cursor:not-allowed}
+.step button:focus-visible{outline-offset:-3px}
+.step output{min-width:40px;text-align:center;font:800 24px/1 var(--display);font-variant-numeric:tabular-nums}
+.step.sm button{width:38px;height:40px;font-size:20px}
+.step.sm output{min-width:30px;font-size:20px}
+</style>
+<section id="setup" class="stack" aria-label="Preparar la partida">
+  <div class="card">
+    <h2>Quiénes juegan</h2>
+    <ol id="plist" class="plist">
+      <li><span class="n">1</span><input class="inp" id="pn0" placeholder="Jugador 1" maxlength="14" autocomplete="off" aria-label="Nombre del jugador 1"></li>
+      <li><span class="n">2</span><input class="inp" id="pn1" placeholder="Jugador 2" maxlength="14" autocomplete="off" aria-label="Nombre del jugador 2"></li>
+      <li><span class="n">3</span><input class="inp" id="pn2" placeholder="Jugador 3" maxlength="14" autocomplete="off" aria-label="Nombre del jugador 3"></li>
+      <li><span class="n">4</span><input class="inp" id="pn3" placeholder="Jugador 4" maxlength="14" autocomplete="off" aria-label="Nombre del jugador 4"></li>
+    </ol>
+    <button type="button" class="btn quiet" id="add-player" data-act="add-player" data-fk="addp">Sumar jugador</button>
+  </div>
+
+  <div class="card">
+    <h2>Las manos</h2>
+    <div class="field">
+      <span class="lab">Máximo de cartas por mano</span>
+      <div id="max-step"><div class="step"><button type="button" aria-label="Restar">−</button><output>7</output><button type="button" aria-label="Sumar">+</button></div></div>
+      <p class="hint" id="max-hint">Con 4 jugadores, la baraja española de 40 alcanza hasta 9 cartas por mano.</p>
+    </div>
+    <div class="field">
+      <label for="cfg-seq">Orden de las manos</label>
+      <select id="cfg-seq" class="inp">
+        <option value="updown">Sube y baja</option>
+        <option value="up">Solo sube</option>
+        <option value="down">Solo baja</option>
+      </select>
+      <p class="hint" id="seq-hint">13 manos: 1 · 2 · 3 · 4 · 5 · 6 · 7 · 6 · 5 · 4 · 3 · 2 · 1</p>
+    </div>
+    <div class="field">
+      <label for="cfg-dealer">Reparte primero</label>
+      <select id="cfg-dealer" class="inp"><option value="0">Jugador 1</option></select>
+      <p class="hint">Después se reparte por turno. El que reparte pide último.</p>
+    </div>
+    <label class="check"><input type="checkbox" id="cfg-lock" checked><span>El que reparte no puede cerrar la cuenta<small class="hint">Lo pedido nunca puede sumar justo las cartas de la mano, así siempre alguien queda podrido.</small></span></label>
+  </div>
+
+  <div class="card">
+    <h2>Puntaje</h2>
+    <div class="duo">
+      <div class="field"><label for="cfg-hit">Puntos por cumplir</label><input id="cfg-hit" class="inp" type="number" inputmode="numeric" min="0" max="999" value="10"></div>
+      <div class="field"><label for="cfg-per">Puntos por baza</label><input id="cfg-per" class="inp" type="number" inputmode="numeric" min="0" max="999" value="1"></div>
+    </div>
+    <div class="field">
+      <label for="cfg-miss">Si no cumple</label>
+      <select id="cfg-miss" class="inp">
+        <option value="zero">No suma nada</option>
+        <option value="made">Suma solo las bazas que hizo</option>
+        <option value="pen">Resta por cada baza de diferencia</option>
+      </select>
+    </div>
+    <div class="field" id="pen-field" hidden><label for="cfg-pen">Puntos que resta cada baza de diferencia</label><input id="cfg-pen" class="inp" type="number" inputmode="numeric" min="0" max="999" value="1"></div>
+    <p class="hint" id="score-hint">Con estas reglas, pedir 2 y hacer 2 da +12. Pedir 2 y hacer 3 da 0.</p>
+  </div>
+
+  <button type="button" class="btn primary big" data-act="start" data-fk="start">Empezar partida</button>
+  <button type="button" class="btn quiet" data-act="reset" data-fk="reset">Borrar nombres y reglas</button>
+</section>
+
+<style>
+.strip{position:relative;list-style:none;margin:0;padding:4px 0 6px;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}
+.strip::-webkit-scrollbar{display:none}
+.strip li{flex:none;width:30px;height:42px;border-radius:6px;border:1.5px solid var(--raya);background:var(--carta);display:grid;place-items:center;font:700 16px var(--display);color:var(--tinta-2);font-variant-numeric:tabular-nums}
+.strip .done{opacity:.45}
+.strip .now{background:var(--oro);border-color:var(--tinta);color:var(--sobre-oro);transform:translateY(-3px)}
+.ask{background:var(--carta);border:2px solid var(--copa);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:10px}
+.hand{display:flex;gap:16px;align-items:center}
+.naipe{position:relative;flex:none;width:92px;aspect-ratio:5/7;border-radius:12px;background:var(--oro);color:var(--sobre-oro);border:2px solid var(--tinta);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;transform:rotate(-3deg)}
+.naipe::before{content:"";position:absolute;inset:6px;border:1.5px solid currentColor;border-radius:7px;opacity:.5}
+.naipe b{font:800 62px/.85 var(--display);font-variant-numeric:tabular-nums}
+.naipe span{font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;font-weight:700}
+.handinfo{min-width:0;display:flex;flex-direction:column;gap:6px}
+.handinfo h2{font-size:22px;font-weight:700}
+.triunfo{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.triunfo>span{font-weight:600;font-size:14px;margin-right:4px}
+.palo{min-height:40px;padding:0 12px 0 10px;border-radius:999px;border:1.5px solid var(--raya);background:transparent;display:inline-flex;align-items:center;gap:6px;font-weight:600;font-size:14px}
+.palo i{width:10px;height:10px;border-radius:50%;background:var(--c)}
+.palo[aria-pressed="true"]{border-color:var(--tinta);background:var(--tinta);color:var(--carta)}
+.rows{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.rows li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid var(--raya)}
+.rows li.erow{flex-direction:column;align-items:stretch;gap:8px}
+.who{min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:3px}
+.who strong,.erow strong{font-size:18px;font-weight:700;overflow-wrap:anywhere;line-height:1.2}
+.who small{font-size:13.5px;color:var(--tinta-2)}
+.who .warn{color:var(--copa);font-weight:600}
+.chip{display:inline-block;font-size:13px;font-weight:700;padding:2px 9px;border-radius:999px;font-variant-numeric:tabular-nums}
+.chip.ok{background:color-mix(in srgb,var(--basto) 16%,var(--carta));color:var(--basto)}
+.chip.bad{background:color-mix(in srgb,var(--copa) 16%,var(--carta));color:var(--copa)}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.pair>div{display:flex;flex-direction:column;gap:4px;align-items:flex-start}
+.pair span{font-size:13px;color:var(--tinta-2);font-weight:600}
+.foot{display:flex;flex-direction:column;gap:10px;border-top:1px solid var(--raya);padding-top:12px}
+.tally{font-weight:600}
+.tally.bad{color:var(--copa)}
+.tally.ok{color:var(--basto)}
+.btns{display:flex;gap:8px;flex-wrap:wrap}
+.btns .btn{flex:1 1 140px}
+.final{display:flex;flex-direction:column;gap:10px}
+.final h2{font-size:30px;font-weight:800;letter-spacing:-.02em}
+</style>
+<section id="game" class="stack" aria-label="Partida" hidden>
+  <ol id="strip" class="strip" aria-label="Manos de la partida"></ol>
+  <div id="ask"></div>
+  <div id="panel" class="card" aria-live="polite"></div>
+
+<style>
+.pos{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.pos li{display:grid;grid-template-columns:22px 1fr auto auto;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;background:var(--mesa)}
+.pos .lead{background:var(--oro);color:var(--sobre-oro)}
+.pos .p{font:700 16px var(--display);font-variant-numeric:tabular-nums}
+.pos .nm{min-width:0;display:flex;flex-direction:column}
+.pos .nm strong{overflow-wrap:anywhere;line-height:1.2}
+.pos .nm small{font-size:13px;color:var(--tinta-2)}
+.pos .lead .nm small{color:inherit;opacity:.8}
+.pos .d{font-size:13px;font-weight:700;font-variant-numeric:tabular-nums}
+.pos .t{font:800 26px/1 var(--display);font-variant-numeric:tabular-nums;min-width:44px;text-align:right}
+</style>
+  <div class="card">
+    <h2>Posiciones</h2>
+    <ol id="pos" class="pos"></ol>
+  </div>
+
+<style>
+.scroll{overflow-x:auto;margin:0 -16px;padding:0 16px}
+.sheet{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;font-size:14.5px}
+.sheet th,.sheet td{padding:8px 10px;text-align:right;white-space:nowrap;border-bottom:1px solid var(--raya);vertical-align:top}
+.sheet th:first-child{text-align:left;padding-left:0}
+.sheet thead th{font-size:13px;color:var(--tinta-2);font-weight:600;vertical-align:bottom}
+.sheet tbody th{font-weight:400}
+.sheet td b{display:block;font:700 16px/1.2 var(--display)}
+.sheet small{display:block;color:var(--tinta-2);font-size:12px}
+.sheet td.ok b{color:var(--basto)}
+.sheet td.bad b{color:var(--copa)}
+.sheet tfoot th,.sheet tfoot td{font:800 17px var(--display);border-bottom:0}
+.sheet .empty{text-align:left;color:var(--tinta-2);white-space:normal;padding-left:0}
+.link{background:none;border:0;padding:0;min-height:28px;color:var(--espada);font-weight:700;text-decoration:underline;text-underline-offset:3px}
+</style>
+  <div class="card">
+    <h2>Planilla</h2>
+    <p class="hint">Debajo de cada puntaje van las bazas pedidas y las hechas. Tocá una mano para corregirla.</p>
+    <div class="scroll"><table class="sheet" id="sheet"></table></div>
+  </div>
+</section>
+
+</main>
+
+<script>
+const KEY='basas-anotador-v1';
+const PALOS=[['Oro','--oro'],['Copa','--copa'],['Espada','--espada'],['Basto','--basto']];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const sum=a=>a.reduce((x,y)=>x+y,0);
+const num=v=>clamp(parseInt(v,10)||0,0,999);
+const fmt=n=>(n>0?'+':n<0?'−':'')+Math.abs(n);
+const neg=n=>String(n).replace('-','−');
+const pl=(n,one,many)=>n===1?one:many;
+const lista=a=>a.length<2?a.join(''):a.slice(0,-1).join(', ')+' y '+a[a.length-1];
+
+let S, ask=null;
+const defaults=()=>({v:1,view:'setup',players:['','','',''],cfg:{max:7,seq:'updown',hit:10,per:1,miss:'zero',pen:1,lock:true,dealer:0},g:null});
+
+/* Reglas */
+function seq(c){const a=[];for(let i=1;i<=c.max;i++)a.push(i);if(c.seq==='up')return a;if(c.seq==='down')return a.reverse();return a.concat(a.slice(0,-1).reverse());}
+function pts(b,m,c){if(b===m)return c.hit+c.per*m;if(c.miss==='made')return c.per*m;if(c.miss==='pen')return -c.pen*Math.abs(b-m);return 0;}
+const limit=()=>Math.min(13,Math.floor(51/S.players.length));
+const nameOf=i=>(S.players[i]||'').trim()||('Jugador '+(i+1));
+
+/* Partida en curso */
+const G=()=>S.g, N=()=>S.g.names.length, SEQ=()=>seq(S.g.cfg);
+const cardsAt=r=>SEQ()[r];
+const dealerAt=r=>(S.g.cfg.dealer+r)%N();
+const orderAt=r=>{const d=dealerAt(r),n=N();return Array.from({length:n},(_,k)=>(d+1+k)%n);};
+const newCur=n=>({phase:'bids',bids:Array(n).fill(0),made:Array(n).fill(0),tr:null});
+function totals(){const g=G(),n=N(),t=Array(n).fill(0),h=Array(n).fill(0),last=Array(n).fill(null);
+  g.rounds.forEach((r,ri)=>r.bids.forEach((b,i)=>{const p=pts(b,r.made[i],g.cfg);t[i]+=p;if(b===r.made[i])h[i]++;if(ri===g.rounds.length-1)last[i]=p;}));
+  return {t,h,last};}
+
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}}
+
+function step(k,i,val,min,max,label,sm){
+  return `<div class="step${sm?' sm':''}" role="group" aria-label="${esc(label)}"><button type="button" data-act="st" data-k="${k}" data-i="${i}" data-d="-1" data-fk="${k}${i}m"${val<=min?' disabled':''} aria-label="Restar">−</button><output>${val}</output><button type="button" data-act="st" data-k="${k}" data-i="${i}" data-d="1" data-fk="${k}${i}p"${val>=max?' disabled':''} aria-label="Sumar">+</button></div>`;}
+
+/* Preparación */
+function refreshDealer(){const d=$('cfg-dealer');d.innerHTML=S.players.map((_,i)=>`<option value="${i}">${esc(nameOf(i))}</option>`).join('');d.value=String(S.cfg.dealer);}
+function hints(){const n=S.players.length,es=Math.floor(39/n),s=seq(S.cfg);
+  $('max-hint').textContent=`Con ${n} jugadores, la baraja española de 40 alcanza hasta ${es} cartas por mano.`+(S.cfg.max>es?` Para ${S.cfg.max} hace falta la de póker.`:'');
+  $('seq-hint').textContent=`${s.length} ${pl(s.length,'mano','manos')}: ${s.join(' · ')}`;
+  $('pen-field').hidden=S.cfg.miss!=='pen';
+  $('score-hint').textContent=`Con estas reglas, pedir 2 y hacer 2 da ${fmt(pts(2,2,S.cfg))}. Pedir 2 y hacer 3 da ${fmt(pts(2,3,S.cfg))}.`;}
+function renderSetup(){const n=S.players.length;
+  $('plist').innerHTML=S.players.map((p,i)=>`<li><span class="n">${i+1}</span><input class="inp" id="pn${i}" data-pi="${i}" data-fk="pn${i}" value="${esc(p)}" placeholder="Jugador ${i+1}" maxlength="14" autocomplete="off" autocapitalize="words" enterkeyhint="done" aria-label="Nombre del jugador ${i+1}">${n>2?`<button type="button" class="x" data-act="rm-player" data-i="${i}" data-fk="rm${i}" aria-label="Quitar al jugador ${i+1}">×</button>`:''}</li>`).join('');
+  $('add-player').hidden=n>=8;
+  S.cfg.max=clamp(S.cfg.max,1,limit());if(S.cfg.dealer>=n)S.cfg.dealer=0;
+  $('max-step').innerHTML=step('max',0,S.cfg.max,1,limit(),'Máximo de cartas por mano');
+  $('cfg-seq').value=S.cfg.seq;$('cfg-lock').checked=S.cfg.lock;$('cfg-miss').value=S.cfg.miss;
+  $('cfg-hit').value=S.cfg.hit;$('cfg-per').value=S.cfg.per;$('cfg-pen').value=S.cfg.pen;
+  refreshDealer();hints();}
+
+/* Mano en juego */
+function head(r,title,sub){const c=cardsAt(r);
+  return `<div class="hand"><div class="naipe"><b>${c}</b><span>${pl(c,'carta','cartas')}</span></div><div class="handinfo"><p class="eyebrow">Mano ${r+1} de ${SEQ().length}</p><h2>${title}</h2><p class="hint">${sub}</p></div></div>`;}
+function triunfo(tr){return `<div class="triunfo" role="group" aria-label="Triunfo de esta mano"><span>Triunfo</span>${PALOS.map(([p,v])=>`<button type="button" class="palo" style="--c:var(${v})" data-act="tr" data-s="${p}" data-fk="tr${p}" aria-pressed="${tr===p}"><i></i>${p}</button>`).join('')}</div>`;}
+function bidsPanel(){const g=G(),r=g.rounds.length,c=cardsAt(r),cur=g.cur,d=dealerAt(r),tot=sum(cur.bids),f=c-(tot-cur.bids[d]),lock=g.cfg.lock,blocked=lock&&tot===c;
+  const rows=orderAt(r).map((i,k)=>{const note=i===d?'reparte y pide al final':k===0?'abre la mano':'';
+    const warn=i===d&&lock&&f>=0&&f<=c?`<small class="warn">No puede pedir ${f}</small>`:'';
+    return `<li><div class="who"><strong>${esc(g.names[i])}</strong>${note?`<small>${note}</small>`:''}${warn}</div>${step('bids',i,cur.bids[i],0,c,'Bazas que pide '+g.names[i])}</li>`;}).join('');
+  const tally=blocked?`<p class="tally bad">Lo pedido suma justo ${c}. ${esc(g.names[d])} tiene que pedir otra cantidad.</p>`:`<p class="tally">Van pedidas ${tot} ${pl(tot,'baza','bazas')} para ${c} ${pl(c,'carta','cartas')}.</p>`;
+  return head(r,'¿Cuántas bazas pide cada uno?',`Reparte ${esc(g.names[d])}.`)+triunfo(cur.tr)+`<ul class="rows">${rows}</ul><div class="foot">${tally}<button type="button" class="btn primary" data-act="to-made" data-fk="go"${blocked?' disabled':''}>Listo, a jugar la mano</button></div>`;}
+function madePanel(){const g=G(),r=g.rounds.length,c=cardsAt(r),cur=g.cur,d=dealerAt(r),diff=c-sum(cur.made);
+  const rows=orderAt(r).map(i=>{const b=cur.bids[i],m=cur.made[i],ok=b===m;
+    return `<li><div class="who"><strong>${esc(g.names[i])}</strong><small>pidió ${b}</small><span class="chip ${ok?'ok':'bad'}">${ok?'Cumplió':'Se pudrió'} · ${fmt(pts(b,m,g.cfg))}</span></div>${step('made',i,m,0,c,'Bazas que hizo '+g.names[i])}</li>`;}).join('');
+  const tally=diff===0?`<p class="tally ok">Las ${c} ${pl(c,'baza está anotada','bazas están anotadas')}.</p>`:diff>0?`<p class="tally bad">Falta anotar ${diff} ${pl(diff,'baza','bazas')}.</p>`:`<p class="tally bad">Hay ${-diff} ${pl(-diff,'baza','bazas')} de más.</p>`;
+  return head(r,'¿Cuántas bazas hizo cada uno?',cur.tr?`Triunfo: ${cur.tr}. Reparte ${esc(g.names[d])}.`:`Reparte ${esc(g.names[d])}.`)+`<ul class="rows">${rows}</ul><div class="foot">${tally}<div class="btns"><button type="button" class="btn quiet" data-act="to-bids" data-fk="back">Cambiar lo pedido</button><button type="button" class="btn primary" data-act="close" data-fk="close"${diff!==0?' disabled':''}>Cerrar la mano</button></div></div>`;}
+function editPanel(){const g=G(),e=g.edit,c=cardsAt(e.i),diff=c-sum(e.made);
+  const rows=g.names.map((nm,i)=>`<li class="erow"><strong>${esc(nm)}</strong><div class="pair"><div><span>Pidió</span>${step('ebids',i,e.bids[i],0,c,'Bazas que pidió '+nm,true)}</div><div><span>Hizo</span>${step('emade',i,e.made[i],0,c,'Bazas que hizo '+nm,true)}</div></div></li>`).join('');
+  const tally=diff===0?`<p class="tally ok">Las bazas hechas suman ${c}.</p>`:`<p class="tally bad">Las bazas hechas tienen que sumar ${c}. ${diff>0?'Faltan '+diff:'Sobran '+(-diff)}.</p>`;
+  return head(e.i,'Corregir esta mano','Los totales se recalculan al guardar.')+`<ul class="rows">${rows}</ul><div class="foot">${tally}<div class="btns"><button type="button" class="btn quiet" data-act="edit-cancel" data-fk="ec">Cancelar</button><button type="button" class="btn primary" data-act="edit-save" data-fk="es"${diff!==0?' disabled':''}>Guardar</button></div></div>`;}
+function finalPanel(){const {t}=totals(),mx=Math.max(...t),w=G().names.filter((_,i)=>t[i]===mx).map(esc);
+  const title=w.length===1?`Ganó ${w[0]} con ${neg(mx)} ${pl(mx,'punto','puntos')}`:`Empate entre ${lista(w)} con ${neg(mx)} ${pl(mx,'punto','puntos')}`;
+  return `<div class="final"><p class="eyebrow">Partida terminada</p><h2>${title}</h2><p class="hint">Abajo queda la planilla completa. Todavía se puede corregir una mano.</p><div class="btns"><button type="button" class="btn primary" data-act="again" data-fk="ag">Otra con los mismos</button><button type="button" class="btn quiet" data-act="to-setup" data-fk="ts">Cambiar jugadores o reglas</button></div></div>`;}
+
+function renderGame(){const g=G(),s=SEQ(),r=g.rounds.length,n=N();
+  const strip=$('strip');
+  strip.innerHTML=s.map((x,i)=>`<li class="${i<r?'done':i===r?'now':''}"${i===r?' aria-current="step"':''}><span class="vh">Mano ${i+1}, cartas: </span>${x}</li>`).join('');
+  const now=strip.querySelector('.now');if(now)strip.scrollLeft=now.offsetLeft-strip.clientWidth/2+now.offsetWidth/2;
+  $('ask').innerHTML=ask==='end'?`<div class="ask" role="group" aria-label="Confirmar"><p><strong>¿Terminar esta partida?</strong> Se borra la planilla y volvés a elegir jugadores.</p><div class="btns"><button type="button" class="btn danger" data-act="end-yes" data-fk="ey">Sí, terminar</button><button type="button" class="btn quiet" data-act="end-no" data-fk="en">Seguir jugando</button></div></div>`:'';
+  $('panel').innerHTML=g.edit?editPanel():g.cur?(g.cur.phase==='bids'?bidsPanel():madePanel()):finalPanel();
+  const {t,h,last}=totals();
+  const idx=t.map((_,i)=>i).sort((a,b)=>t[b]-t[a]||a-b);let pos=0;
+  $('pos').innerHTML=idx.map((i,k)=>{if(k===0||t[i]!==t[idx[k-1]])pos=k+1;
+    return `<li class="${r>0&&pos===1?'lead':''}"><span class="p">${pos}</span><span class="nm"><strong>${esc(g.names[i])}</strong><small>${r?`cumplió ${h[i]} de ${r}`:'todavía sin manos'}</small></span><span class="d">${last[i]!=null?`<span class="vh">Última mano: </span>${fmt(last[i])}`:''}</span><span class="t">${neg(t[i])}</span></li>`;}).join('');
+  const body=g.rounds.map((rd,ri)=>`<tr><th scope="row"><button type="button" class="link" data-act="edit" data-i="${ri}" data-fk="ed${ri}" aria-label="Corregir la mano ${ri+1}">Mano ${ri+1}</button><small>${cardsAt(ri)} ${pl(cardsAt(ri),'carta','cartas')}</small></th>${rd.bids.map((b,i)=>{const m=rd.made[i];return `<td class="${b===m?'ok':'bad'}"><b>${fmt(pts(b,m,g.cfg))}</b><small>${b} / ${m}</small></td>`;}).join('')}</tr>`).join('')||`<tr><td class="empty" colspan="${n+1}">Todavía no se cerró ninguna mano.</td></tr>`;
+  $('sheet').innerHTML=`<thead><tr><th scope="col">Mano</th>${g.names.map(x=>`<th scope="col">${esc(x)}</th>`).join('')}</tr></thead><tbody>${body}</tbody><tfoot><tr><th scope="row">Total</th>${t.map(x=>`<td>${neg(x)}</td>`).join('')}</tr></tfoot>`;}
+
+function render(){const fk=document.activeElement&&document.activeElement.dataset?document.activeElement.dataset.fk:null;
+  const game=S.view==='game'&&!!S.g;
+  $('setup').hidden=game;$('game').hidden=!game;$('end-btn').hidden=!(game&&S.g.cur);
+  if(game)renderGame();else renderSetup();
+  if(fk){const el=document.querySelector(`[data-fk="${fk}"]`);if(el&&!el.disabled)el.focus({preventScroll:true});}}
+
+document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b||b.disabled)return;
+  const a=b.dataset.act,g=S.g;let top=false;
+  if(a==='st'){const k=b.dataset.k,i=+b.dataset.i,d=+b.dataset.d;
+    if(k==='max')S.cfg.max=clamp(S.cfg.max+d,1,limit());
+    else{const ed=k[0]==='e',src=ed?g.edit:g.cur,arr=src[k.replace(/^e/,'')],c=cardsAt(ed?g.edit.i:g.rounds.length);arr[i]=clamp(arr[i]+d,0,c);}}
+  else if(a==='reset'){S=defaults();ask=null;top=true;}
+  else if(a==='add-player'){if(S.players.length<8)S.players.push('');}
+  else if(a==='rm-player'){if(S.players.length>2){S.players.splice(+b.dataset.i,1);S.cfg.dealer=0;}}
+  else if(a==='start'){const names=S.players.map((_,i)=>nameOf(i));S.cfg.max=clamp(S.cfg.max,1,limit());S.g={names,cfg:{...S.cfg},rounds:[],cur:newCur(names.length),edit:null};S.view='game';ask=null;top=true;}
+  else if(a==='tr'){g.cur.tr=g.cur.tr===b.dataset.s?null:b.dataset.s;}
+  else if(a==='to-made'){g.cur.made=g.cur.bids.slice();g.cur.phase='made';}
+  else if(a==='to-bids'){g.cur.phase='bids';}
+  else if(a==='close'){const c=cardsAt(g.rounds.length);if(sum(g.cur.made)!==c)return;
+    g.rounds.push({bids:g.cur.bids,made:g.cur.made,tr:g.cur.tr});g.cur=g.rounds.length<SEQ().length?newCur(N()):null;top=true;}
+  else if(a==='edit'){const i=+b.dataset.i,rd=g.rounds[i];g.edit={i,bids:rd.bids.slice(),made:rd.made.slice()};top=true;}
+  else if(a==='edit-save'){const ed=g.edit;if(sum(ed.made)!==cardsAt(ed.i))return;g.rounds[ed.i].bids=ed.bids;g.rounds[ed.i].made=ed.made;g.edit=null;}
+  else if(a==='edit-cancel'){g.edit=null;}
+  else if(a==='ask-end'){ask='end';top=true;}
+  else if(a==='end-no'){ask=null;}
+  else if(a==='end-yes'||a==='to-setup'){ask=null;S.g=null;S.view='setup';top=true;}
+  else if(a==='again'){const n=N();S.g={names:g.names,cfg:{...g.cfg,dealer:(g.cfg.dealer+1)%n},rounds:[],cur:newCur(n),edit:null};top=true;}
+  else return;
+  save();render();
+  if(a==='add-player'){const el=$('pn'+(S.players.length-1));if(el)el.focus();}
+  if(top)window.scrollTo(0,0);});
+
+document.addEventListener('input',e=>{const t=e.target;
+  if(t.dataset.pi!=null){S.players[+t.dataset.pi]=t.value;refreshDealer();}
+  else if(t.id==='cfg-seq')S.cfg.seq=t.value;
+  else if(t.id==='cfg-dealer')S.cfg.dealer=+t.value;
+  else if(t.id==='cfg-lock')S.cfg.lock=t.checked;
+  else if(t.id==='cfg-miss')S.cfg.miss=t.value;
+  else if(t.id==='cfg-hit'||t.id==='cfg-per'||t.id==='cfg-pen')S.cfg[t.id.slice(4)]=num(t.value);
+  else return;
+  save();hints();});
+
+function start(d){let s=d&&d.v===1?d:null;
+  if(!s){try{s=JSON.parse(localStorage.getItem(KEY)||'null');}catch(e){s=null;}}
+  const ok=s&&s.v===1&&Array.isArray(s.players)&&s.players.length>=2&&s.cfg&&(!s.g||(Array.isArray(s.g.names)&&Array.isArray(s.g.rounds)));
+  S=ok?s:defaults();
+  if(S.view==='game'&&!S.g)S.view='setup';
+  if(window.claude&&window.claude.hot&&window.claude.hot.snapshot)window.claude.hot.snapshot(()=>S);
+  render();}
+if(window.claude&&window.claude.hot&&window.claude.hot.ready)window.claude.hot.ready(start);else start((window.claude&&window.claude.hot&&window.claude.hot.data)||{});
+</script>
+</body>
+</html>
