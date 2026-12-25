@@ -76,6 +76,10 @@ button{cursor:pointer;touch-action:manipulation}
 .step output{min-width:40px;text-align:center;font:800 24px/1 var(--display);font-variant-numeric:tabular-nums}
 .step.sm button{width:38px;height:40px;font-size:20px}
 .step.sm output{min-width:30px;font-size:20px}
+#custom-box{display:flex;flex-direction:column;gap:10px}
+.nums{display:flex;flex-wrap:wrap;gap:6px}
+.num{width:44px;height:44px;border-radius:8px;border:1.5px solid var(--raya);background:var(--mesa);font:700 18px var(--display);font-variant-numeric:tabular-nums}
+.num:active{background:var(--raya)}
 </style>
 <section id="setup" class="stack" aria-label="Preparar la partida">
   <div class="card">
@@ -98,7 +102,7 @@ button{cursor:pointer;touch-action:manipulation}
         <option value="poker">Póker de 52</option>
       </select>
     </div>
-    <div class="field">
+    <div class="field" id="max-field">
       <span class="lab">Máximo de cartas por mano</span>
       <div id="max-step"><div class="step"><button type="button" aria-label="Restar">−</button><output>7</output><button type="button" aria-label="Sumar">+</button></div></div>
       <p class="hint" id="max-hint">Con 4 jugadores y baraja española alcanza hasta 9 cartas por mano, dejando una para el triunfo.</p>
@@ -109,8 +113,16 @@ button{cursor:pointer;touch-action:manipulation}
         <option value="updown">Sube y baja</option>
         <option value="up">Solo sube</option>
         <option value="down">Solo baja</option>
+        <option value="evod">Sube por pares, baja por impares</option>
+        <option value="odev">Sube por impares, baja por pares</option>
+        <option value="custom">A medida: elijo cada mano</option>
       </select>
       <p class="hint" id="seq-hint">13 manos: 1 · 2 · 3 · 4 · 5 · 6 · 7 · 6 · 5 · 4 · 3 · 2 · 1</p>
+      <div id="custom-box" hidden>
+        <p class="hint">Tocá un número para agregar una mano con esa cantidad de cartas.</p>
+        <div id="custom-nums" class="nums"></div>
+        <div class="btns"><button type="button" class="btn quiet small" data-act="cu-pop" data-fk="cupop">Quitar la última</button><button type="button" class="btn quiet small" data-act="cu-clear" data-fk="cuclr">Vaciar</button></div>
+      </div>
     </div>
     <div class="field">
       <label for="cfg-dealer">Reparte primero</label>
@@ -272,7 +284,9 @@ function unpack(o){if(!o||o.v!==1||!Array.isArray(o.n)||o.n.length<2||o.n.length
   const n=o.n.length,names=o.n.map((x,i)=>String(x==null?'':x).trim().slice(0,14)||('Jugador '+(i+1)));
   const int=(v,a,b,d)=>{v=parseInt(v,10);return Number.isFinite(v)?clamp(v,a,b):d;};
   const c=o.c&&typeof o.c==='object'?o.c:{};
-  const cfg={deck:c.deck==='poker'?'poker':'esp',max:int(c.max,1,Math.min(13,Math.floor((c.deck==='esp'?39:51)/n)),1),seq:['updown','up','down'].includes(c.seq)?c.seq:'updown',hit:int(c.hit,0,999,10),per:int(c.per,0,999,1),miss:['zero','made','pen'].includes(c.miss)?c.miss:'zero',pen:int(c.pen,0,999,1),lock:!!c.lock,dealer:int(c.dealer,0,n-1,0)};
+  const lim=Math.min(13,Math.floor((c.deck==='esp'?39:51)/n));
+  const cfg={deck:c.deck==='poker'?'poker':'esp',max:int(c.max,1,lim,1),custom:Array.isArray(c.custom)?c.custom.slice(0,60).map(v=>int(v,1,lim,1)):[],seq:['updown','up','down','evod','odev','custom'].includes(c.seq)?c.seq:'updown',hit:int(c.hit,0,999,10),per:int(c.per,0,999,1),miss:['zero','made','pen'].includes(c.miss)?c.miss:'zero',pen:int(c.pen,0,999,1),lock:!!c.lock,dealer:int(c.dealer,0,n-1,0)};
+  if(cfg.seq==='custom'&&!cfg.custom.length)return null;
   const s=seq(cfg),palo=t=>palos(cfg.deck).some(p=>p[0]===t)?t:null;
   const arr=(a,cards)=>Array.isArray(a)&&a.length===n?a.map(v=>int(v,0,cards,0)):null;
   if(!Array.isArray(o.r)||o.r.length>s.length)return null;
@@ -282,7 +296,7 @@ function unpack(o){if(!o||o.v!==1||!Array.isArray(o.n)||o.n.length<2||o.n.length
   if(rounds.length<s.length){const cards=s[rounds.length],u=Array.isArray(o.u)?o.u:null,b=u&&arr(u[1],cards),m=u&&arr(u[2],cards);
     cur=b&&m?{phase:u[0]===1?'made':'bids',bids:b,made:m,tr:palo(u[3])}:{phase:'bids',bids:Array(n).fill(0),made:Array(n).fill(0),tr:null};}
   return {names,cfg,rounds,cur,edit:null};}
-function adopt(g){S.g=g;S.players=g.names.slice();S.cfg={...g.cfg};S.view='game';ask=null;share=null;incoming=null;notice=null;}
+function adopt(g){S.g=g;S.players=g.names.slice();S.cfg={...g.cfg,custom:g.cfg.custom.slice()};S.view='game';ask=null;share=null;incoming=null;notice=null;}
 function readCode(code){try{return unpack(dec(code));}catch(e){return null;}}
 function fromHash(){const m=/^#p=(.+)$/.exec(location.hash||'');if(!m)return;
   try{history.replaceState(null,'',location.pathname+location.search);}catch(e){}
@@ -292,10 +306,15 @@ async function pasar(){const code=enc(pack()),text=canLink?location.origin+locat
   if(canLink&&navigator.share){try{await navigator.share({title:'Partida de Basas',text:'Seguí anotando esta partida de Basas',url:text});return;}catch(e){if(e&&e.name==='AbortError')return;}}
   let copied=false;try{await navigator.clipboard.writeText(text);copied=true;}catch(e){}
   share={text,copied,code:!canLink};render();}
-const defaults=()=>({v:1,view:'setup',players:['','','',''],cfg:{deck:'esp',max:7,seq:'updown',hit:10,per:1,miss:'zero',pen:1,lock:true,dealer:0},g:null});
+const defaults=()=>({v:1,view:'setup',players:['','','',''],cfg:{deck:'esp',max:7,custom:[],seq:'updown',hit:10,per:1,miss:'zero',pen:1,lock:true,dealer:0},g:null});
 
 /* Reglas */
-function seq(c){const a=[];for(let i=1;i<=c.max;i++)a.push(i);if(c.seq==='up')return a;if(c.seq==='down')return a.reverse();return a.concat(a.slice(0,-1).reverse());}
+function seq(c){if(c.seq==='custom')return (c.custom||[]).slice();
+  const a=[];for(let i=1;i<=c.max;i++)a.push(i);
+  if(c.seq==='up')return a;if(c.seq==='down')return a.reverse();
+  if(c.seq==='evod')return a.filter(x=>x%2===0).concat(a.filter(x=>x%2===1).reverse());
+  if(c.seq==='odev')return a.filter(x=>x%2===1).concat(a.filter(x=>x%2===0).reverse());
+  return a.concat(a.slice(0,-1).reverse());}
 function pts(b,m,c){if(b===m)return c.hit+c.per*m;if(c.miss==='made')return c.per*m;if(c.miss==='pen')return -c.pen*Math.abs(b-m);return 0;}
 const limit=()=>Math.min(13,Math.floor((deckSize(S.cfg.deck)-1)/S.players.length));
 const nameOf=i=>(S.players[i]||'').trim()||('Jugador '+(i+1));
@@ -319,13 +338,16 @@ function step(k,i,val,min,max,label,sm){
 function refreshDealer(){const d=$('cfg-dealer');d.innerHTML=S.players.map((_,i)=>`<option value="${i}">${esc(nameOf(i))}</option>`).join('');d.value=String(S.cfg.dealer);}
 function hints(){const n=S.players.length,s=seq(S.cfg);
   $('max-hint').textContent=`Con ${n} jugadores y baraja ${S.cfg.deck==='poker'?'de póker':'española'} alcanza hasta ${limit()} cartas por mano, dejando una para el triunfo.`;
-  $('seq-hint').textContent=`${s.length} ${pl(s.length,'mano','manos')}: ${s.join(' · ')}`;
+  const cu=S.cfg.seq==='custom';
+  $('seq-hint').textContent=s.length?`${s.length} ${pl(s.length,'mano','manos')}: ${s.join(' · ')}`:'Todavía no hay manos. Agregá al menos una.';
+  $('max-field').hidden=cu;$('custom-box').hidden=!cu;
+  if(cu){let b='';for(let i=1;i<=limit();i++)b+=`<button type="button" class="num" data-act="cu-add" data-n="${i}" data-fk="cu${i}" aria-label="Agregar una mano de ${i} ${pl(i,'carta','cartas')}">${i}</button>`;$('custom-nums').innerHTML=b;}
   $('pen-field').hidden=S.cfg.miss!=='pen';
   $('score-hint').textContent=`Con estas reglas, pedir 2 y hacer 2 da ${fmt(pts(2,2,S.cfg))}. Pedir 2 y hacer 3 da ${fmt(pts(2,3,S.cfg))}.`;}
 function renderSetup(){const n=S.players.length;
   $('plist').innerHTML=S.players.map((p,i)=>`<li><span class="n">${i+1}</span><input class="inp" id="pn${i}" data-pi="${i}" data-fk="pn${i}" value="${esc(p)}" placeholder="Jugador ${i+1}" maxlength="14" autocomplete="off" autocapitalize="words" enterkeyhint="done" aria-label="Nombre del jugador ${i+1}">${n>2?`<button type="button" class="x" data-act="rm-player" data-i="${i}" data-fk="rm${i}" aria-label="Quitar al jugador ${i+1}">×</button>`:''}</li>`).join('');
   $('add-player').hidden=n>=8;
-  S.cfg.max=clamp(S.cfg.max,1,limit());if(S.cfg.dealer>=n)S.cfg.dealer=0;
+  S.cfg.max=clamp(S.cfg.max,1,limit());if(S.cfg.dealer>=n)S.cfg.dealer=0;S.cfg.custom=S.cfg.custom.filter(x=>x<=limit());
   $('max-step').innerHTML=step('max',0,S.cfg.max,1,limit(),'Máximo de cartas por mano');
   $('cfg-deck').value=S.cfg.deck;$('cfg-seq').value=S.cfg.seq;$('cfg-lock').checked=S.cfg.lock;$('cfg-miss').value=S.cfg.miss;
   $('cfg-hit').value=S.cfg.hit;$('cfg-per').value=S.cfg.per;$('cfg-pen').value=S.cfg.pen;
@@ -390,7 +412,10 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(
   else if(a==='reset'){S=defaults();ask=null;notice=null;top=true;}
   else if(a==='add-player'){if(S.players.length<8)S.players.push('');}
   else if(a==='rm-player'){if(S.players.length>2){S.players.splice(+b.dataset.i,1);S.cfg.dealer=0;}}
-  else if(a==='start'){const names=S.players.map((_,i)=>nameOf(i));S.cfg.max=clamp(S.cfg.max,1,limit());S.g={names,cfg:{...S.cfg},rounds:[],cur:newCur(names.length),edit:null};S.view='game';ask=null;top=true;}
+  else if(a==='start'){if(!seq(S.cfg).length){notice='Agregá al menos una mano antes de empezar.';}else{const names=S.players.map((_,i)=>nameOf(i));S.cfg.max=clamp(S.cfg.max,1,limit());S.g={names,cfg:{...S.cfg,custom:S.cfg.custom.slice()},rounds:[],cur:newCur(names.length),edit:null};S.view='game';ask=null;notice=null;}top=true;}
+  else if(a==='cu-add'){if(S.cfg.custom.length<60)S.cfg.custom.push(clamp(+b.dataset.n,1,limit()));}
+  else if(a==='cu-pop'){S.cfg.custom.pop();}
+  else if(a==='cu-clear'){S.cfg.custom=[];}
   else if(a==='tr'){g.cur.tr=g.cur.tr===b.dataset.s?null:b.dataset.s;}
   else if(a==='to-made'){g.cur.made=g.cur.bids.slice();g.cur.phase='made';}
   else if(a==='to-bids'){g.cur.phase='bids';}
@@ -410,8 +435,8 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(
 
 document.addEventListener('input',e=>{const t=e.target;
   if(t.dataset.pi!=null){S.players[+t.dataset.pi]=t.value;refreshDealer();}
-  else if(t.id==='cfg-deck'){S.cfg.deck=t.value==='poker'?'poker':'esp';S.cfg.max=clamp(S.cfg.max,1,limit());$('max-step').innerHTML=step('max',0,S.cfg.max,1,limit(),'Máximo de cartas por mano');}
-  else if(t.id==='cfg-seq')S.cfg.seq=t.value;
+  else if(t.id==='cfg-deck'){S.cfg.deck=t.value==='poker'?'poker':'esp';S.cfg.max=clamp(S.cfg.max,1,limit());S.cfg.custom=S.cfg.custom.filter(x=>x<=limit());$('max-step').innerHTML=step('max',0,S.cfg.max,1,limit(),'Máximo de cartas por mano');}
+  else if(t.id==='cfg-seq'){if(t.value==='custom'&&!S.cfg.custom.length)S.cfg.custom=seq(S.cfg);S.cfg.seq=t.value;}
   else if(t.id==='cfg-dealer')S.cfg.dealer=+t.value;
   else if(t.id==='cfg-lock')S.cfg.lock=t.checked;
   else if(t.id==='cfg-miss')S.cfg.miss=t.value;
@@ -425,6 +450,7 @@ function start(d){let s=d&&d.v===1?d:null;
   S=ok?s:defaults();
   if(S.view==='game'&&!S.g)S.view='setup';
   if(S.cfg.deck!=='poker')S.cfg.deck='esp';if(S.g&&S.g.cfg.deck!=='poker')S.g.cfg.deck='esp';
+  if(!Array.isArray(S.cfg.custom))S.cfg.custom=[];if(S.g&&!Array.isArray(S.g.cfg.custom))S.g.cfg.custom=[];
   if(window.claude&&window.claude.hot&&window.claude.hot.snapshot)window.claude.hot.snapshot(()=>S);
   fromHash();save();render();}
 addEventListener('hashchange',()=>{if(!S)return;fromHash();save();render();});
