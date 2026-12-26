@@ -63,7 +63,10 @@ button{cursor:pointer;touch-action:manipulation}
 .card{background:var(--carta);border:1px solid var(--raya);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:14px}
 .card>h2{font-size:22px;font-weight:700}
 .plist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
-.plist li{display:flex;gap:8px;align-items:center}
+.plist li{display:flex;gap:8px;align-items:center;transition:transform .12s}
+.plist li.drag{position:relative;z-index:2;transition:none}
+.plist li.drag .inp{border-color:var(--tinta)}
+.grip{flex:none;width:34px;height:46px;border:0;border-radius:8px;background:transparent;font:700 24px/1 var(--display);color:var(--tinta-2);touch-action:none;cursor:grab;padding:0}
 .plist .n{flex:none;width:20px;font:700 16px var(--display);color:var(--tinta-2);font-variant-numeric:tabular-nums}
 .inp{flex:1;min-width:0;min-height:46px;padding:0 12px;border-radius:10px;border:1.5px solid var(--raya);background:var(--mesa);color:var(--tinta)}
 .field .inp{flex:none;width:100%}
@@ -91,11 +94,12 @@ button{cursor:pointer;touch-action:manipulation}
   <button type="button" class="btn quiet small borrar" data-act="reset" data-fk="reset"><span aria-hidden="true">🗑️</span> Borrar nombres y reglas</button>
   <div class="card">
     <h2>Quiénes juegan</h2>
+    <p class="hint">El orden de la lista es el orden en la mesa. Arrastrá ≡ para cambiarlo.</p>
     <ol id="plist" class="plist">
-      <li><span class="n">1</span><input class="inp" id="pn0" placeholder="Jugador 1" maxlength="14" autocomplete="off" aria-label="Nombre del jugador 1"></li>
-      <li><span class="n">2</span><input class="inp" id="pn1" placeholder="Jugador 2" maxlength="14" autocomplete="off" aria-label="Nombre del jugador 2"></li>
-      <li><span class="n">3</span><input class="inp" id="pn2" placeholder="Jugador 3" maxlength="14" autocomplete="off" aria-label="Nombre del jugador 3"></li>
-      <li><span class="n">4</span><input class="inp" id="pn3" placeholder="Jugador 4" maxlength="14" autocomplete="off" aria-label="Nombre del jugador 4"></li>
+      <li><button type="button" class="grip" aria-label="Mover">≡</button><span class="n">1</span><input class="inp" id="pn0" placeholder="Jugador 1" maxlength="14" autocomplete="off" aria-label="Nombre del jugador 1"></li>
+      <li><button type="button" class="grip" aria-label="Mover">≡</button><span class="n">2</span><input class="inp" id="pn1" placeholder="Jugador 2" maxlength="14" autocomplete="off" aria-label="Nombre del jugador 2"></li>
+      <li><button type="button" class="grip" aria-label="Mover">≡</button><span class="n">3</span><input class="inp" id="pn2" placeholder="Jugador 3" maxlength="14" autocomplete="off" aria-label="Nombre del jugador 3"></li>
+      <li><button type="button" class="grip" aria-label="Mover">≡</button><span class="n">4</span><input class="inp" id="pn3" placeholder="Jugador 4" maxlength="14" autocomplete="off" aria-label="Nombre del jugador 4"></li>
     </ol>
     <button type="button" class="btn quiet" id="add-player" data-act="add-player" data-fk="addp"><span aria-hidden="true" class="mas">+</span> Sumar jugador</button>
   </div>
@@ -223,10 +227,12 @@ button{cursor:pointer;touch-action:manipulation}
   <div class="tools">
     <button type="button" class="btn quiet small" data-act="share" data-fk="share"><span aria-hidden="true">📤</span> Pasar partida</button>
     <button type="button" class="btn quiet small" id="end-btn" data-act="ask-end" data-fk="endbtn" hidden><span aria-hidden="true">🏁</span> Terminar partida</button>
+    <button type="button" class="btn quiet small" id="add-btn" data-act="add-open" data-fk="addo" hidden><span aria-hidden="true" class="mas">+</span> Sumar jugador</button>
   </div>
   <div id="share"></div>
   <ol id="strip" class="strip" aria-label="Manos de la partida"></ol>
   <div id="ask"></div>
+  <div id="add"></div>
   <div id="panel" class="card" aria-live="polite"></div>
 
 <style>
@@ -257,6 +263,7 @@ button{cursor:pointer;touch-action:manipulation}
 .sheet small{display:block;color:var(--tinta-2);font-size:12px}
 .sheet .trt{display:flex;align-items:center;gap:5px;color:var(--tinta);font-weight:600}
 .sheet .trt .em{min-width:18px;height:18px;font-size:11px}
+.sheet td.na{color:var(--tinta-2)}
 .sheet td.ok b{color:var(--basto)}
 .sheet td.bad b{color:var(--copa)}
 .sheet tfoot th,.sheet tfoot td{font:800 17px var(--display);border-bottom:0}
@@ -287,7 +294,7 @@ const neg=n=>String(n).replace('-','−');
 const pl=(n,one,many)=>n===1?one:many;
 const lista=a=>a.length<2?a.join(''):a.slice(0,-1).join(', ')+' y '+a[a.length-1];
 
-let S, ask=null, share=null, incoming=null, notice=null;
+let S, ask=null, share=null, incoming=null, notice=null, adding=null;
 /* Tema: sistema, claro u oscuro. Si la página está dentro de otra app, "sistema" respeta el tema que ella indique. */
 const TEMAS={system:['🌗','Sistema'],light:['☀️','Claro'],dark:['🌙','Oscuro']};
 const root=document.documentElement;let hostTheme=window.__ht||null;
@@ -299,24 +306,25 @@ const canLink=/^https?:$/.test(location.protocol)&&!/claude|anthropic/i.test(loc
 /* Pasar la partida: viaja entera dentro de un link o de un código */
 const enc=o=>{const b=new TextEncoder().encode(JSON.stringify(o));let s='';b.forEach(x=>{s+=String.fromCharCode(x);});return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');};
 const dec=t=>{t=t.replace(/-/g,'+').replace(/_/g,'/');while(t.length%4)t+='=';const s=atob(t);return JSON.parse(new TextDecoder().decode(Uint8Array.from(s,c=>c.charCodeAt(0))));};
-function pack(){const g=S.g;return {v:1,n:g.names,c:g.cfg,r:g.rounds.map(x=>[x.bids,x.made,x.tr||0]),u:g.cur?[g.cur.phase==='made'?1:0,g.cur.bids,g.cur.made,g.cur.tr||0]:0};}
+function pack(){const g=S.g;return {v:1,n:g.names,c:g.cfg,r:g.rounds.map(x=>[x.bids,x.made,x.tr||0]),u:g.cur?[g.cur.phase==='made'?1:0,g.cur.bids,g.cur.made,g.cur.tr||0]:0,s:g.start||[]};}
 function unpack(o){if(!o||o.v!==1||!Array.isArray(o.n)||o.n.length<2||o.n.length>8)return null;
   const n=o.n.length,names=o.n.map((x,i)=>String(x==null?'':x).trim().slice(0,14)||('Jugador '+(i+1)));
   const int=(v,a,b,d)=>{v=parseInt(v,10);return Number.isFinite(v)?clamp(v,a,b):d;};
   const c=o.c&&typeof o.c==='object'?o.c:{};
   const lim=Math.min(13,Math.floor((c.deck==='esp'?39:51)/n));
-  const cfg={deck:c.deck==='poker'?'poker':'esp',max:int(c.max,1,lim,1),custom:Array.isArray(c.custom)?c.custom.slice(0,60).map(v=>int(v,1,lim,1)):[],seq:['updown','up','down','evod','odev','custom'].includes(c.seq)?c.seq:'updown',hit:int(c.hit,0,999,10),per:int(c.per,0,999,1),miss:['zero','made','pen'].includes(c.miss)?c.miss:'zero',pen:int(c.pen,0,999,1),lock:!!c.lock,dealer:int(c.dealer,0,n-1,0)};
+  const cfg={deck:c.deck==='poker'?'poker':'esp',max:int(c.max,1,lim,1),custom:Array.isArray(c.custom)?c.custom.slice(0,60).map(v=>int(v,1,13,1)):[],seq:['updown','up','down','evod','odev','custom'].includes(c.seq)?c.seq:'updown',hit:int(c.hit,0,999,10),per:int(c.per,0,999,1),miss:['zero','made','pen'].includes(c.miss)?c.miss:'zero',pen:int(c.pen,0,999,1),lock:!!c.lock,dealer:int(c.dealer,0,n-1,0)};
   if(cfg.seq==='custom'&&!cfg.custom.length)return null;
   const s=seq(cfg),palo=t=>palos(cfg.deck).some(p=>p[0]===t)?t:null;
-  const arr=(a,cards)=>Array.isArray(a)&&a.length===n?a.map(v=>int(v,0,cards,0)):null;
+  const arr=(a,cards,nul)=>Array.isArray(a)&&a.length===n?a.map(v=>nul&&v==null?null:int(v,0,cards,0)):null;
   if(!Array.isArray(o.r)||o.r.length>s.length)return null;
   const rounds=[];
-  for(let i=0;i<o.r.length;i++){const x=o.r[i];if(!Array.isArray(x))return null;const b=arr(x[0],s[i]),m=arr(x[1],s[i]);if(!b||!m)return null;rounds.push({bids:b,made:m,tr:palo(x[2])});}
+  for(let i=0;i<o.r.length;i++){const x=o.r[i];if(!Array.isArray(x))return null;const b=arr(x[0],s[i],true),m=arr(x[1],s[i],true);if(!b||!m)return null;for(let k=0;k<n;k++)if(b[k]==null||m[k]==null){b[k]=null;m[k]=null;}rounds.push({bids:b,made:m,tr:palo(x[2])});}
   let cur=null;
   if(rounds.length<s.length){const cards=s[rounds.length],u=Array.isArray(o.u)?o.u:null,b=u&&arr(u[1],cards),m=u&&arr(u[2],cards);
     cur=b&&m?{phase:u[0]===1?'made':'bids',bids:b,made:m,tr:palo(u[3])}:{phase:'bids',bids:Array(n).fill(0),made:Array(n).fill(0),tr:null};}
-  return {names,cfg,rounds,cur,edit:null};}
-function adopt(g){S.g=g;S.players=g.names.slice();S.cfg={...g.cfg,custom:g.cfg.custom.slice()};S.view='game';ask=null;share=null;incoming=null;notice=null;}
+  const start=Array.isArray(o.s)&&o.s.length===n?o.s.map(v=>int(v,-9999,9999,0)):Array(n).fill(0);
+  return {names,cfg,rounds,cur,edit:null,start};}
+function adopt(g){S.g=g;S.players=g.names.slice();S.cfg={...g.cfg,custom:g.cfg.custom.slice()};S.view='game';ask=null;share=null;incoming=null;notice=null;adding=null;}
 function readCode(code){try{return unpack(dec(code));}catch(e){return null;}}
 function fromHash(){const m=/^#p=(.+)$/.exec(location.hash||'');if(!m)return;
   try{history.replaceState(null,'',location.pathname+location.search);}catch(e){}
@@ -345,9 +353,21 @@ const cardsAt=r=>SEQ()[r];
 const dealerAt=r=>(S.g.cfg.dealer+r)%N();
 const orderAt=r=>{const d=dealerAt(r),n=N();return Array.from({length:n},(_,k)=>(d+1+k)%n);};
 const newCur=n=>({phase:'bids',bids:Array(n).fill(0),made:Array(n).fill(0),tr:null});
-function totals(){const g=G(),n=N(),t=Array(n).fill(0),h=Array(n).fill(0),last=Array(n).fill(null);
-  g.rounds.forEach((r,ri)=>r.bids.forEach((b,i)=>{const p=pts(b,r.made[i],g.cfg);t[i]+=p;if(b===r.made[i])h[i]++;if(ri===g.rounds.length-1)last[i]=p;}));
-  return {t,h,last};}
+function totals(){const g=G(),n=N(),t=g.names.map((_,i)=>(g.start&&g.start[i])||0),h=Array(n).fill(0),played=Array(n).fill(0),last=Array(n).fill(null);
+  g.rounds.forEach((r,ri)=>r.bids.forEach((b,i)=>{if(b==null)return;const p=pts(b,r.made[i],g.cfg);t[i]+=p;played[i]++;if(b===r.made[i])h[i]++;if(ri===g.rounds.length-1)last[i]=p;}));
+  return {t,h,last,played};}
+/* Sumar un jugador con la partida empezada: entra en la mano que se está pidiendo */
+function addPlayer(name,after,points){const g=G(),n=N(),r=g.rounds.length;if(!g.cur||n>=8)return false;
+  const nm=String(name||'').trim().slice(0,14)||('Jugador '+(n+1)),p=clamp((after|0)+1,0,n),pv=clamp(parseInt(points,10)||0,-9999,9999);
+  const dOld=dealerAt(r),s=SEQ(),lim=Math.min(13,Math.floor((deckSize(g.cfg.deck)-1)/(n+1)));
+  g.cfg.custom=s.map((c,i)=>i>=r?Math.min(c,lim):c);g.cfg.seq='custom';g.cfg.max=Math.min(g.cfg.max,lim);
+  if(!Array.isArray(g.start))g.start=Array(n).fill(0);
+  g.names.splice(p,0,nm);g.start.splice(p,0,pv);
+  g.rounds.forEach(rd=>{rd.bids.splice(p,0,null);rd.made.splice(p,0,null);});
+  const c=g.cfg.custom[r];
+  g.cur.bids.splice(p,0,0);g.cur.made.splice(p,0,0);g.cur.bids=g.cur.bids.map(v=>Math.min(v,c));g.cur.made=g.cur.made.map(v=>Math.min(v,c));
+  const dNew=dOld+(p<=dOld?1:0),n2=n+1;g.cfg.dealer=(((dNew-r)%n2)+n2)%n2;
+  S.players=g.names.slice();return true;}
 
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}}
 
@@ -365,7 +385,7 @@ function hints(){const n=S.players.length,s=seq(S.cfg);
   $('pen-field').hidden=S.cfg.miss!=='pen';
   $('score-hint').textContent=`Con estas reglas, pedir 2 y hacer 2 da ${fmt(pts(2,2,S.cfg))}. Pedir 2 y hacer 3 da ${fmt(pts(2,3,S.cfg))}.`;}
 function renderSetup(){const n=S.players.length;
-  $('plist').innerHTML=S.players.map((p,i)=>`<li><span class="n">${i+1}</span><input class="inp" id="pn${i}" data-pi="${i}" data-fk="pn${i}" value="${esc(p)}" placeholder="Jugador ${i+1}" maxlength="14" autocomplete="off" autocapitalize="words" enterkeyhint="done" aria-label="Nombre del jugador ${i+1}">${n>2?`<button type="button" class="x" data-act="rm-player" data-i="${i}" data-fk="rm${i}" aria-label="Quitar al jugador ${i+1}">×</button>`:''}</li>`).join('');
+  $('plist').innerHTML=S.players.map((p,i)=>`<li><button type="button" class="grip" data-i="${i}" data-fk="gr${i}" aria-label="Mover a ${esc(nameOf(i))}. Arrastrá, o usá las flechas arriba y abajo.">≡</button><span class="n">${i+1}</span><input class="inp" id="pn${i}" data-pi="${i}" data-fk="pn${i}" value="${esc(p)}" placeholder="Jugador ${i+1}" maxlength="14" autocomplete="off" autocapitalize="words" enterkeyhint="done" aria-label="Nombre del jugador ${i+1}">${n>2?`<button type="button" class="x" data-act="rm-player" data-i="${i}" data-fk="rm${i}" aria-label="Quitar al jugador ${i+1}">×</button>`:''}</li>`).join('');
   $('add-player').hidden=n>=8;
   S.cfg.max=clamp(S.cfg.max,1,limit());if(S.cfg.dealer>=n)S.cfg.dealer=0;S.cfg.custom=S.cfg.custom.filter(x=>x<=limit());
   $('max-step').innerHTML=step('max',0,S.cfg.max,1,limit(),'Máximo de cartas por mano');
@@ -391,7 +411,7 @@ function madePanel(){const g=G(),r=g.rounds.length,c=cardsAt(r),cur=g.cur,d=deal
   const tally=diff===0?`<p class="tally ok">Las ${c} ${pl(c,'baza está anotada','bazas están anotadas')}.</p>`:diff>0?`<p class="tally bad">Falta anotar ${diff} ${pl(diff,'baza','bazas')}.</p>`:`<p class="tally bad">Hay ${-diff} ${pl(-diff,'baza','bazas')} de más.</p>`;
   return head(r,'¿Cuántas bazas hizo cada uno?',`Reparte ${esc(g.names[d])}.`)+triunfo(cur.tr)+`<ul class="rows">${rows}</ul><div class="foot">${tally}<div class="btns"><button type="button" class="btn quiet" data-act="to-bids" data-fk="back">Cambiar lo pedido</button><button type="button" class="btn primary" data-act="close" data-fk="close"${diff!==0?' disabled':''}>Cerrar la mano</button></div></div>`;}
 function editPanel(){const g=G(),e=g.edit,c=cardsAt(e.i),diff=c-sum(e.made);
-  const rows=g.names.map((nm,i)=>`<li class="erow"><strong>${esc(nm)}</strong><div class="pair"><div><span>Pidió</span>${step('ebids',i,e.bids[i],0,c,'Bazas que pidió '+nm,true)}</div><div><span>Hizo</span>${step('emade',i,e.made[i],0,c,'Bazas que hizo '+nm,true)}</div></div></li>`).join('');
+  const rows=g.names.map((nm,i)=>e.bids[i]==null?'':`<li class="erow"><strong>${esc(nm)}</strong><div class="pair"><div><span>Pidió</span>${step('ebids',i,e.bids[i],0,c,'Bazas que pidió '+nm,true)}</div><div><span>Hizo</span>${step('emade',i,e.made[i],0,c,'Bazas que hizo '+nm,true)}</div></div></li>`).join('');
   const tally=diff===0?`<p class="tally ok">Las bazas hechas suman ${c}.</p>`:`<p class="tally bad">Las bazas hechas tienen que sumar ${c}. ${diff>0?'Faltan '+diff:'Sobran '+(-diff)}.</p>`;
   return head(e.i,'Corregir esta mano','Los totales se recalculan al guardar.')+triunfo(e.tr,'etr')+`<ul class="rows">${rows}</ul><div class="foot">${tally}<div class="btns"><button type="button" class="btn quiet" data-act="edit-cancel" data-fk="ec">Cancelar</button><button type="button" class="btn primary" data-act="edit-save" data-fk="es"${diff!==0?' disabled':''}>Guardar</button></div></div>`;}
 function finalPanel(){const {t}=totals(),mx=Math.max(...t),w=G().names.filter((_,i)=>t[i]===mx).map(esc);
@@ -404,17 +424,25 @@ function renderGame(){const g=G(),s=SEQ(),r=g.rounds.length,n=N();
   const now=strip.querySelector('.now');if(now)strip.scrollLeft=now.offsetLeft-strip.clientWidth/2+now.offsetWidth/2;
   $('share').innerHTML=share?`<div class="card sharebox"><p><strong>${share.copied?(share.code?'Código copiado.':'Link copiado.'):(share.code?'Copiá este código.':'Copiá este link.')}</strong> ${share.code?'La otra persona lo pega en “Cargar una partida que te pasaron”, en la pantalla inicial de su anotador.':'Mandáselo a quien sigue anotando: al abrirlo le aparece esta partida.'} Lleva la partida como está ahora; lo que anotes después en este teléfono no le llega.</p><input class="inp" id="share-text" readonly value="${esc(share.text)}" aria-label="${share.code?'Código de la partida':'Link de la partida'}"><button type="button" class="btn quiet" data-act="share-close" data-fk="sc">Listo</button></div>`:'';
   $('ask').innerHTML=ask==='end'?`<div class="ask" role="group" aria-label="Confirmar"><p><strong>¿Terminar esta partida?</strong> Se borra la planilla y volvés a elegir jugadores.</p><div class="btns"><button type="button" class="btn danger" data-act="end-yes" data-fk="ey">Sí, terminar</button><button type="button" class="btn quiet" data-act="end-no" data-fk="en">Seguir jugando</button></div></div>`:'';
+  if(adding){const tt=totals().t,low=Math.min(...tt),avg=Math.round(sum(tt)/n),lim2=Math.min(13,Math.floor((deckSize(g.cfg.deck)-1)/(n+1))),over=s.slice(r).some(x=>x>lim2);
+    $('add').innerHTML=`<div class="card addbox"><h2>Sumar jugador</h2><p class="hint">Entra en la mano ${r+1}, la que se está pidiendo. Las manos anteriores le quedan en blanco.</p>
+<div class="field"><label for="add-name">Nombre</label><input id="add-name" class="inp" data-fk="addname" value="${esc(adding.name)}" placeholder="Jugador ${n+1}" maxlength="14" autocomplete="off" autocapitalize="words"></div>
+<div class="field"><label for="add-after">Se sienta después de</label><select id="add-after" class="inp" data-fk="addafter">${g.names.map((x,i)=>`<option value="${i}"${i===adding.after?' selected':''}>${esc(x)}</option>`).join('')}</select></div>
+<div class="field"><label for="add-pts">Arranca con estos puntos</label><input id="add-pts" class="inp" data-fk="addpts" type="number" inputmode="numeric" value="${esc(adding.pts)}"><div class="btns"><button type="button" class="btn quiet small" data-act="add-pts" data-v="0" data-fk="ap0">Cero</button><button type="button" class="btn quiet small" data-act="add-pts" data-v="${low}" data-fk="ap1">El más bajo: ${neg(low)}</button><button type="button" class="btn quiet small" data-act="add-pts" data-v="${avg}" data-fk="ap2">El promedio: ${neg(avg)}</button></div></div>
+${over?`<p class="hint">Con ${n+1} jugadores entran hasta ${lim2} cartas por mano. Las manos que quedan con más cartas se juegan con ${lim2}.</p>`:''}
+<div class="btns"><button type="button" class="btn quiet" data-act="add-cancel" data-fk="addc">Cancelar</button><button type="button" class="btn primary" data-act="add-ok" data-fk="addok">Sumar a la partida</button></div></div>`;}
+  else $('add').innerHTML='';
   $('panel').innerHTML=g.edit?editPanel():g.cur?(g.cur.phase==='bids'?bidsPanel():madePanel()):finalPanel();
-  const {t,h,last}=totals();
+  const {t,h,last,played}=totals();
   const idx=t.map((_,i)=>i).sort((a,b)=>t[b]-t[a]||a-b);let pos=0;
   $('pos').innerHTML=idx.map((i,k)=>{if(k===0||t[i]!==t[idx[k-1]])pos=k+1;
-    return `<li class="${r>0&&pos===1?'lead':''}"><span class="p">${pos}</span><span class="nm"><strong>${esc(g.names[i])}</strong><small>${r?`cumplió ${h[i]} de ${r}`:'todavía sin manos'}</small></span><span class="d">${last[i]!=null?`<span class="vh">Última mano: </span>${fmt(last[i])}`:''}</span><span class="t">${neg(t[i])}</span></li>`;}).join('');
-  const body=g.rounds.map((rd,ri)=>`<tr><th scope="row"><button type="button" class="link" data-act="edit" data-i="${ri}" data-fk="ed${ri}" aria-label="Corregir la mano ${ri+1}">Mano ${ri+1}</button><small>${cardsAt(ri)} ${pl(cardsAt(ri),'carta','cartas')}</small>${trTag(rd.tr)}</th>${rd.bids.map((b,i)=>{const m=rd.made[i];return `<td class="${b===m?'ok':'bad'}"><b>${fmt(pts(b,m,g.cfg))}</b><small>${b} / ${m}</small></td>`;}).join('')}</tr>`).join('')||`<tr><td class="empty" colspan="${n+1}">Todavía no se cerró ninguna mano.</td></tr>`;
-  $('sheet').innerHTML=`<thead><tr><th scope="col">Mano</th>${g.names.map(x=>`<th scope="col">${esc(x)}</th>`).join('')}</tr></thead><tbody>${body}</tbody><tfoot><tr><th scope="row">Total</th>${t.map(x=>`<td>${neg(x)}</td>`).join('')}</tr></tfoot>`;}
+    return `<li class="${r>0&&pos===1?'lead':''}"><span class="p">${pos}</span><span class="nm"><strong>${esc(g.names[i])}</strong><small>${played[i]?`cumplió ${h[i]} de ${played[i]}`:'todavía sin manos'}</small></span><span class="d">${last[i]!=null?`<span class="vh">Última mano: </span>${fmt(last[i])}`:''}</span><span class="t">${neg(t[i])}</span></li>`;}).join('');
+  const body=g.rounds.map((rd,ri)=>`<tr><th scope="row"><button type="button" class="link" data-act="edit" data-i="${ri}" data-fk="ed${ri}" aria-label="Corregir la mano ${ri+1}">Mano ${ri+1}</button><small>${cardsAt(ri)} ${pl(cardsAt(ri),'carta','cartas')}</small>${trTag(rd.tr)}</th>${rd.bids.map((b,i)=>{const m=rd.made[i];if(b==null)return '<td class="na">—</td>';return `<td class="${b===m?'ok':'bad'}"><b>${fmt(pts(b,m,g.cfg))}</b><small>${b} / ${m}</small></td>`;}).join('')}</tr>`).join('')||`<tr><td class="empty" colspan="${n+1}">Todavía no se cerró ninguna mano.</td></tr>`;
+  $('sheet').innerHTML=`<thead><tr><th scope="col">Mano</th>${g.names.map(x=>`<th scope="col">${esc(x)}</th>`).join('')}</tr></thead><tbody>${(g.start||[]).some(x=>x)?`<tr><th scope="row">Entró con</th>${g.names.map((_,i)=>`<td>${g.start[i]?neg(g.start[i]):''}</td>`).join('')}</tr>`:''}${body}</tbody><tfoot><tr><th scope="row">Total</th>${t.map(x=>`<td>${neg(x)}</td>`).join('')}</tr></tfoot>`;}
 
 function render(){const fk=document.activeElement&&document.activeElement.dataset?document.activeElement.dataset.fk:null;
   const game=S.view==='game'&&!!S.g;
-  $('setup').hidden=game;$('game').hidden=!game;$('end-btn').hidden=!(game&&S.g.cur);
+  $('setup').hidden=game;$('game').hidden=!game;$('end-btn').hidden=!(game&&S.g.cur);$('add-btn').hidden=!(game&&S.g.cur&&!S.g.edit&&S.g.names.length<8);
   $('top').innerHTML=incoming?`<div class="ask" role="group" aria-label="Partida recibida"><p><strong>Te pasaron una partida.</strong> ${lista(incoming.names.map(esc))}: ${incoming.rounds.length} de ${seq(incoming.cfg).length} manos cerradas. Si la cargás, reemplaza la que tenés en este teléfono.</p><div class="btns"><button type="button" class="btn primary" data-act="in-yes" data-fk="iy">Cargar esa partida</button><button type="button" class="btn quiet" data-act="in-no" data-fk="in">Dejar la mía</button></div></div>`:notice?`<div class="ask" role="status"><p>${esc(notice)}</p><div class="btns"><button type="button" class="btn quiet" data-act="notice-ok" data-fk="nok">Entendido</button></div></div>`:'';
   if(game)renderGame();else renderSetup();
   if(fk){const el=document.querySelector(`[data-fk="${fk}"]`);if(el&&!el.disabled)el.focus({preventScroll:true});}}
@@ -426,6 +454,12 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(
     else{const ed=k[0]==='e',src=ed?g.edit:g.cur,arr=src[k.replace(/^e/,'')],c=cardsAt(ed?g.edit.i:g.rounds.length);arr[i]=clamp(arr[i]+d,0,c);}}
   else if(a==='theme'){const o=['system','light','dark'];S.theme=o[(o.indexOf(wantTheme()||'system')+1)%3];applyTheme();}
   else if(a==='share'){pasar();return;}
+  else if(a==='add-open'){if(!g.cur||g.edit)return;
+    if(g.cur.phase==='made'){notice='Cerrá primero esta mano. El jugador nuevo entra desde la próxima.';}
+    else{const {t}=totals();adding={name:'',after:N()-1,pts:String(Math.min(...t))};notice=null;}top=true;}
+  else if(a==='add-pts'){if(adding)adding.pts=b.dataset.v;}
+  else if(a==='add-cancel'){adding=null;}
+  else if(a==='add-ok'){if(adding&&addPlayer(adding.name,adding.after,adding.pts)){adding=null;top=true;}}
   else if(a==='share-close'){share=null;}
   else if(a==='in-yes'){if(incoming)adopt(incoming);top=true;}
   else if(a==='in-no'){incoming=null;}
@@ -435,7 +469,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(
   else if(a==='reset'){const th=S.theme;S=defaults();S.theme=th;ask=null;notice=null;top=true;}
   else if(a==='add-player'){if(S.players.length<8)S.players.push('');}
   else if(a==='rm-player'){if(S.players.length>2){S.players.splice(+b.dataset.i,1);S.cfg.dealer=0;}}
-  else if(a==='start'){if(!seq(S.cfg).length){notice='Agregá al menos una mano antes de empezar.';}else{const names=S.players.map((_,i)=>nameOf(i));S.cfg.max=clamp(S.cfg.max,1,limit());S.g={names,cfg:{...S.cfg,custom:S.cfg.custom.slice()},rounds:[],cur:newCur(names.length),edit:null};S.view='game';ask=null;notice=null;}top=true;}
+  else if(a==='start'){if(!seq(S.cfg).length){notice='Agregá al menos una mano antes de empezar.';}else{const names=S.players.map((_,i)=>nameOf(i));S.cfg.max=clamp(S.cfg.max,1,limit());S.g={names,cfg:{...S.cfg,custom:S.cfg.custom.slice()},rounds:[],cur:newCur(names.length),edit:null,start:Array(names.length).fill(0)};S.view='game';ask=null;notice=null;}top=true;}
   else if(a==='cu-add'){if(S.cfg.custom.length<60)S.cfg.custom.push(clamp(+b.dataset.n,1,limit()));}
   else if(a==='cu-pop'){S.cfg.custom.pop();}
   else if(a==='cu-clear'){S.cfg.custom=[];}
@@ -445,19 +479,34 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(
   else if(a==='to-bids'){g.cur.phase='bids';}
   else if(a==='close'){const c=cardsAt(g.rounds.length);if(sum(g.cur.made)!==c)return;
     g.rounds.push({bids:g.cur.bids,made:g.cur.made,tr:g.cur.tr});g.cur=g.rounds.length<SEQ().length?newCur(N()):null;top=true;}
-  else if(a==='edit'){const i=+b.dataset.i,rd=g.rounds[i];g.edit={i,bids:rd.bids.slice(),made:rd.made.slice(),tr:rd.tr||null};top=true;}
+  else if(a==='edit'){adding=null;const i=+b.dataset.i,rd=g.rounds[i];g.edit={i,bids:rd.bids.slice(),made:rd.made.slice(),tr:rd.tr||null};top=true;}
   else if(a==='edit-save'){const ed=g.edit;if(sum(ed.made)!==cardsAt(ed.i))return;g.rounds[ed.i].bids=ed.bids;g.rounds[ed.i].made=ed.made;g.rounds[ed.i].tr=ed.tr||null;g.edit=null;}
   else if(a==='edit-cancel'){g.edit=null;}
   else if(a==='ask-end'){ask='end';top=true;}
   else if(a==='end-no'){ask=null;}
-  else if(a==='end-yes'||a==='to-setup'){ask=null;share=null;S.g=null;S.view='setup';top=true;}
-  else if(a==='again'){const n=N();S.g={names:g.names,cfg:{...g.cfg,dealer:(g.cfg.dealer+1)%n},rounds:[],cur:newCur(n),edit:null};top=true;}
+  else if(a==='end-yes'||a==='to-setup'){ask=null;share=null;adding=null;S.g=null;S.view='setup';top=true;}
+  else if(a==='again'){const n=N();S.g={names:g.names,cfg:{...g.cfg,dealer:(g.cfg.dealer+1)%n},rounds:[],cur:newCur(n),edit:null,start:Array(n).fill(0)};top=true;}
   else return;
   save();render();
   if(a==='add-player'){const el=$('pn'+(S.players.length-1));if(el)el.focus();}
   if(top)window.scrollTo(0,0);});
 
+/* Ordenar jugadores arrastrando la manija, o con las flechas del teclado */
+let drag=null;
+function moveP(from,to){if(to===from)return;const idx=S.players.map((_,i)=>i),x=idx.splice(from,1)[0];idx.splice(to,0,x);S.players=idx.map(i=>S.players[i]);S.cfg.dealer=Math.max(0,idx.indexOf(S.cfg.dealer));}
+function afterMove(to){save();renderSetup();const gp=document.querySelector(`.grip[data-i="${to}"]`);if(gp)gp.focus({preventScroll:true});}
+document.addEventListener('pointerdown',e=>{const gph=e.target.closest('.grip');if(!gph||drag)return;const li=gph.closest('li'),list=[...$('plist').children],from=list.indexOf(li);if(from<0)return;e.preventDefault();
+  const rowH=list.length>1?list[1].getBoundingClientRect().top-list[0].getBoundingClientRect().top:li.offsetHeight+8;
+  drag={from,to:from,li,list,rowH,y:e.clientY,id:e.pointerId};li.classList.add('drag');try{gph.setPointerCapture(e.pointerId);}catch(err){}});
+document.addEventListener('pointermove',e=>{if(!drag||e.pointerId!==drag.id)return;const n=drag.list.length,dy=clamp(e.clientY-drag.y,-drag.from*drag.rowH,(n-1-drag.from)*drag.rowH);
+  drag.to=clamp(drag.from+Math.round(dy/drag.rowH),0,n-1);drag.li.style.transform=`translateY(${dy}px)`;
+  drag.list.forEach((el,i)=>{if(el===drag.li)return;let s=0;if(drag.to>drag.from&&i>drag.from&&i<=drag.to)s=-drag.rowH;else if(drag.to<drag.from&&i<drag.from&&i>=drag.to)s=drag.rowH;el.style.transform=s?`translateY(${s}px)`:'';});});
+function endDrag(e){if(!drag||e.pointerId!==drag.id)return;const from=drag.from,to=drag.to;drag.list.forEach(el=>{el.style.transform='';});drag.li.classList.remove('drag');drag=null;if(to!==from){moveP(from,to);afterMove(to);}}
+document.addEventListener('pointerup',endDrag);document.addEventListener('pointercancel',endDrag);
+document.addEventListener('keydown',e=>{const gph=e.target.closest?e.target.closest('.grip'):null;if(!gph||gph.dataset.i==null)return;const d=e.key==='ArrowUp'?-1:e.key==='ArrowDown'?1:0;if(!d)return;e.preventDefault();const i=+gph.dataset.i,to=clamp(i+d,0,S.players.length-1);if(to===i)return;moveP(i,to);afterMove(to);});
+
 document.addEventListener('input',e=>{const t=e.target;
+  if(adding&&(t.id==='add-name'||t.id==='add-after'||t.id==='add-pts')){if(t.id==='add-name')adding.name=t.value;else if(t.id==='add-after')adding.after=+t.value;else adding.pts=t.value;return;}
   if(t.dataset.pi!=null){S.players[+t.dataset.pi]=t.value;refreshDealer();}
   else if(t.id==='cfg-deck'){S.cfg.deck=t.value==='poker'?'poker':'esp';S.cfg.max=clamp(S.cfg.max,1,limit());S.cfg.custom=S.cfg.custom.filter(x=>x<=limit());$('max-step').innerHTML=step('max',0,S.cfg.max,1,limit(),'Máximo de cartas por mano');}
   else if(t.id==='cfg-seq'){if(t.value==='custom'&&!S.cfg.custom.length)S.cfg.custom=seq(S.cfg);S.cfg.seq=t.value;}
@@ -475,6 +524,7 @@ function start(d){let s=d&&d.v===1?d:null;
   if(S.view==='game'&&!S.g)S.view='setup';
   if(S.cfg.deck!=='poker')S.cfg.deck='esp';if(S.g&&S.g.cfg.deck!=='poker')S.g.cfg.deck='esp';
   const dv=S.dv|0;if(dv<2)S.cfg.deck='poker';if(dv<3)S.cfg.miss='pen';if(dv<4)S.cfg.per=3;S.dv=4;
+  if(S.g&&!Array.isArray(S.g.start))S.g.start=S.g.names.map(()=>0);
   if(!Array.isArray(S.cfg.custom))S.cfg.custom=[];if(S.g&&!Array.isArray(S.g.cfg.custom))S.g.cfg.custom=[];
   if(window.claude&&window.claude.hot&&window.claude.hot.snapshot)window.claude.hot.snapshot(()=>S);
   applyTheme();fromHash();save();render();}
