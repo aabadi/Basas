@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Anotador de Basas</title>
-<meta name="claude:search" content="Anotador de puntos para el juego de cartas Basas, también llamado La Podrida, Pocha u Oh Hell. Se cargan los jugadores y las reglas, y en cada mano se anota cuántas bazas pidió e hizo cada uno; la página calcula el puntaje, las posiciones y la planilla. Pensado para el teléfono, en una sola columna, con tema claro y oscuro.">
+<title>Anotador de Bazas</title>
+<meta name="claude:search" content="Anotador de puntos para el juego de cartas Bazas, también escrito Basas y llamado La Podrida, Pocha u Oh Hell. Se cargan los jugadores y las reglas, y en cada mano se anota cuántas bazas pidió e hizo cada uno; la página calcula el puntaje, las posiciones y la planilla. Pensado para el teléfono, en una sola columna, con tema claro y oscuro.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Schibsted+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -47,13 +47,15 @@ button{cursor:pointer;touch-action:manipulation}
 <header class="top">
   <div>
     <p class="eyebrow">Anotador de</p>
-    <h1>Basas</h1>
+    <h1>Bazas</h1>
   </div>
 </header>
 <div id="top"></div>
 
 <style>
 .stack{display:flex;flex-direction:column;gap:18px}
+.borrar{align-self:flex-end}
+.mas{font:800 22px/1 var(--display);vertical-align:-1px}
 .card{background:var(--carta);border:1px solid var(--raya);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:14px}
 .card>h2{font-size:22px;font-weight:700}
 .plist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
@@ -82,6 +84,7 @@ button{cursor:pointer;touch-action:manipulation}
 .num:active{background:var(--raya)}
 </style>
 <section id="setup" class="stack" aria-label="Preparar la partida">
+  <button type="button" class="btn quiet small borrar" data-act="reset" data-fk="reset"><span aria-hidden="true">🗑️</span> Borrar nombres y reglas</button>
   <div class="card">
     <h2>Quiénes juegan</h2>
     <ol id="plist" class="plist">
@@ -90,7 +93,7 @@ button{cursor:pointer;touch-action:manipulation}
       <li><span class="n">3</span><input class="inp" id="pn2" placeholder="Jugador 3" maxlength="14" autocomplete="off" aria-label="Nombre del jugador 3"></li>
       <li><span class="n">4</span><input class="inp" id="pn3" placeholder="Jugador 4" maxlength="14" autocomplete="off" aria-label="Nombre del jugador 4"></li>
     </ol>
-    <button type="button" class="btn quiet" id="add-player" data-act="add-player" data-fk="addp">Sumar jugador</button>
+    <button type="button" class="btn quiet" id="add-player" data-act="add-player" data-fk="addp"><span aria-hidden="true" class="mas">+</span> Sumar jugador</button>
   </div>
 
   <div class="card">
@@ -143,15 +146,14 @@ button{cursor:pointer;touch-action:manipulation}
       <select id="cfg-miss" class="inp">
         <option value="zero">No suma nada</option>
         <option value="made">Suma solo las bazas que hizo</option>
-        <option value="pen">Resta por cada baza de diferencia</option>
+        <option value="pen" selected>Resta por cada baza de diferencia</option>
       </select>
     </div>
-    <div class="field" id="pen-field" hidden><label for="cfg-pen">Puntos que resta cada baza de diferencia</label><input id="cfg-pen" class="inp" type="number" inputmode="numeric" min="0" max="999" value="1"></div>
-    <p class="hint" id="score-hint">Con estas reglas, pedir 2 y hacer 2 da +12. Pedir 2 y hacer 3 da 0.</p>
+    <div class="field" id="pen-field"><label for="cfg-pen">Puntos que resta cada baza de diferencia</label><input id="cfg-pen" class="inp" type="number" inputmode="numeric" min="0" max="999" value="1"></div>
+    <p class="hint" id="score-hint">Con estas reglas, pedir 2 y hacer 2 da +12. Pedir 2 y hacer 3 da −1.</p>
   </div>
 
-  <button type="button" class="btn primary big" data-act="start" data-fk="start">Empezar partida</button>
-  <button type="button" class="btn quiet" data-act="reset" data-fk="reset">Borrar nombres y reglas</button>
+  <button type="button" class="btn primary big" data-act="start" data-fk="start"><span aria-hidden="true">▶️</span> Empezar partida</button>
   <details class="card load">
     <summary>Cargar una partida que te pasaron</summary>
     <div class="loadin">
@@ -215,8 +217,8 @@ button{cursor:pointer;touch-action:manipulation}
 </style>
 <section id="game" class="stack" aria-label="Partida" hidden>
   <div class="tools">
-    <button type="button" class="btn quiet small" data-act="share" data-fk="share">Pasar partida</button>
-    <button type="button" class="btn quiet small" id="end-btn" data-act="ask-end" data-fk="endbtn" hidden>Terminar partida</button>
+    <button type="button" class="btn quiet small" data-act="share" data-fk="share"><span aria-hidden="true">📤</span> Pasar partida</button>
+    <button type="button" class="btn quiet small" id="end-btn" data-act="ask-end" data-fk="endbtn" hidden><span aria-hidden="true">🏁</span> Terminar partida</button>
   </div>
   <div id="share"></div>
   <ol id="strip" class="strip" aria-label="Manos de la partida"></ol>
@@ -311,10 +313,10 @@ function fromHash(){const m=/^#p=(.+)$/.exec(location.hash||'');if(!m)return;
   const g=readCode(m[1]);
   if(!g)notice='Ese link no trae una partida válida. Pedí que te lo manden de nuevo.';else if(S.g)incoming=g;else adopt(g);}
 async function pasar(){const code=enc(pack()),text=canLink?location.origin+location.pathname+'#p='+code:code;
-  if(canLink&&navigator.share){try{await navigator.share({title:'Partida de Basas',text:'Seguí anotando esta partida de Basas',url:text});return;}catch(e){if(e&&e.name==='AbortError')return;}}
+  if(canLink&&navigator.share){try{await navigator.share({title:'Partida de Bazas',text:'Seguí anotando esta partida de Bazas',url:text});return;}catch(e){if(e&&e.name==='AbortError')return;}}
   let copied=false;try{await navigator.clipboard.writeText(text);copied=true;}catch(e){}
   share={text,copied,code:!canLink};render();}
-const defaults=()=>({v:1,dv:2,view:'setup',players:['','','',''],cfg:{deck:'poker',max:7,custom:[],seq:'updown',hit:10,per:1,miss:'zero',pen:1,lock:true,dealer:0},g:null});
+const defaults=()=>({v:1,dv:3,view:'setup',players:['','','',''],cfg:{deck:'poker',max:7,custom:[],seq:'updown',hit:10,per:1,miss:'pen',pen:1,lock:true,dealer:0},g:null});
 
 /* Reglas */
 function seq(c){if(c.seq==='custom')return (c.custom||[]).slice();
@@ -461,7 +463,8 @@ function start(d){let s=d&&d.v===1?d:null;
   S=ok?s:defaults();
   if(S.view==='game'&&!S.g)S.view='setup';
   if(S.cfg.deck!=='poker')S.cfg.deck='esp';if(S.g&&S.g.cfg.deck!=='poker')S.g.cfg.deck='esp';
-  if(S.dv!==2){S.cfg.deck='poker';S.dv=2;}
+  if(S.dv!==2&&S.dv!==3)S.cfg.deck='poker';
+  if(S.dv!==3){S.cfg.miss='pen';S.dv=3;}
   if(!Array.isArray(S.cfg.custom))S.cfg.custom=[];if(S.g&&!Array.isArray(S.g.cfg.custom))S.g.cfg.custom=[];
   if(window.claude&&window.claude.hot&&window.claude.hot.snapshot)window.claude.hot.snapshot(()=>S);
   fromHash();save();render();}
