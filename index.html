@@ -202,6 +202,12 @@ button{cursor:pointer;touch-action:manipulation}
 .final{display:flex;flex-direction:column;gap:10px}
 .final h2{font-size:30px;font-weight:800;letter-spacing:-.02em}
 .tools{display:flex;gap:8px;flex-wrap:wrap}
+.cuenta{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px}
+.cuenta>div{min-width:0;background:var(--mesa);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:2px}
+.cuenta span{font-size:13px;font-weight:600;color:var(--tinta-2);overflow-wrap:anywhere}
+.cuenta b{font:800 32px/1 var(--display);font-variant-numeric:tabular-nums}
+.cuenta small{font-size:13px;color:var(--tinta-2)}
+.cuenta .no b{color:var(--copa)}
 .sharebox .inp{flex:none;width:100%}
 .load{display:block}
 .load summary{font-weight:600;cursor:pointer;min-height:28px}
@@ -364,8 +370,9 @@ function bidsPanel(){const g=G(),r=g.rounds.length,c=cardsAt(r),cur=g.cur,d=deal
   const rows=orderAt(r).map((i,k)=>{const note=i===d?'reparte y pide al final':k===0?'abre la mano':'';
     const warn=i===d&&lock&&f>=0&&f<=c?`<small class="warn">No puede pedir ${f}</small>`:'';
     return `<li><div class="who"><strong>${esc(g.names[i])}</strong>${note?`<small>${note}</small>`:''}${warn}</div>${step('bids',i,cur.bids[i],0,c,'Bazas que pide '+g.names[i])}</li>`;}).join('');
-  const tally=blocked?`<p class="tally bad">Lo pedido suma justo ${c}. ${esc(g.names[d])} tiene que pedir otra cantidad.</p>`:`<p class="tally">Van pedidas ${tot} ${pl(tot,'baza','bazas')} para ${c} ${pl(c,'carta','cartas')}.</p>`;
-  return head(r,'¿Cuántas bazas pide cada uno?',`Reparte ${esc(g.names[d])}.`)+triunfo(cur.tr)+`<ul class="rows">${rows}</ul><div class="foot">${tally}<button type="button" class="btn primary" data-act="to-made" data-fk="go"${blocked?' disabled':''}>Listo, a jugar la mano</button></div>`;}
+  const tally=blocked?`<p class="tally bad">Lo pedido suma justo ${c}. ${esc(g.names[d])} tiene que pedir otra cantidad.</p>`:'';
+  const cuenta=`<div class="cuenta"><div><span>Bazas pedidas</span><b>${tot}</b><small>de ${c} ${pl(c,'carta','cartas')}</small></div>${lock?`<div class="no"><span>${esc(g.names[d])} no puede pedir</span>${f>=0&&f<=c?`<b>${f}</b><small>para no cerrar la cuenta</small>`:`<b>—</b><small>puede pedir cualquier número</small>`}</div>`:''}</div>`;
+  return head(r,'¿Cuántas bazas pide cada uno?',`Reparte ${esc(g.names[d])}.`)+triunfo(cur.tr)+cuenta+`<ul class="rows">${rows}</ul><div class="foot">${tally}<button type="button" class="btn primary" data-act="to-made" data-fk="go"${blocked?' disabled':''}>Listo, a jugar la mano</button></div>`;}
 function madePanel(){const g=G(),r=g.rounds.length,c=cardsAt(r),cur=g.cur,d=dealerAt(r),diff=c-sum(cur.made);
   const rows=orderAt(r).map(i=>{const b=cur.bids[i],m=cur.made[i],ok=b===m;
     return `<li><div class="who"><strong>${esc(g.names[i])}</strong><small>pidió ${b}</small><span class="chip ${ok?'ok':'bad'}">${ok?'Cumplió':'Se pudrió'} · ${fmt(pts(b,m,g.cfg))}</span></div>${step('made',i,m,0,c,'Bazas que hizo '+g.names[i])}</li>`;}).join('');
