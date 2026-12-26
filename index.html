@@ -46,6 +46,9 @@ button{cursor:pointer;touch-action:manipulation}
 .top h1{font-size:46px;font-weight:800;letter-spacing:-.03em}
 .temab{flex:none;width:46px;height:46px;border-radius:12px;border:1.5px solid var(--raya);background:var(--carta);font-size:22px;line-height:1;padding:0}
 .temab:active{background:var(--raya)}
+#install:empty,#top:empty,#ask:empty,#add:empty,#share:empty{display:none}
+.inst-slot{display:contents}
+.tools{display:flex;gap:8px;flex-wrap:wrap}
 .instalar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:14px;color:var(--tinta-2)}
 .instalar p{flex:1 1 200px}
 .btn{min-height:46px;padding:0 16px;border-radius:10px;border:1.5px solid var(--tinta);background:transparent;font-weight:600;transition:transform .08s}
@@ -102,7 +105,7 @@ button{cursor:pointer;touch-action:manipulation}
 .num:active{background:var(--raya)}
 </style>
 <section id="setup" class="stack" aria-label="Preparar la partida">
-  <button type="button" class="btn quiet small borrar" data-act="reset" data-fk="reset"><span aria-hidden="true">🗑️</span> Borrar nombres y reglas</button>
+  <div class="tools"><span class="inst-slot"></span><button type="button" class="btn quiet small" data-act="reset" data-fk="reset" aria-label="Borrar nombres y reglas" title="Borrar nombres y reglas"><span aria-hidden="true">🗑️</span> Borrar todo</button></div>
   <div class="card">
     <h2>Quiénes juegan</h2>
     <p class="hint">El orden de la lista es el orden en la mesa. Arrastrá ≡ para cambiarlo.</p>
@@ -240,6 +243,7 @@ button{cursor:pointer;touch-action:manipulation}
     <button type="button" class="btn quiet small" id="end-btn" data-act="ask-end" data-fk="endbtn" hidden><span aria-hidden="true">🏁</span> Terminar partida</button>
     <button type="button" class="btn quiet small" id="add-btn" data-act="add-open" data-fk="addo" hidden><span aria-hidden="true" class="mas">+</span> Sumar jugador</button>
     <button type="button" class="btn quiet small" id="rm-btn" data-act="rm-open" data-fk="rmo" hidden><span aria-hidden="true" class="mas">−</span> Quitar jugador</button>
+    <span class="inst-slot"></span>
   </div>
   <div id="share"></div>
   <ol id="strip" class="strip" aria-label="Manos de la partida"></ol>
@@ -572,11 +576,11 @@ document.addEventListener('focusin',e=>{if(e.target.id==='share-text')e.target.s
 /* Instalar como app: en Android el botón abre el cartel de instalación de Chrome; en iPhone se explica el paso a mano */
 let deferred=null;
 const standalone=()=>{try{return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;}catch(e){return false;}};
-function renderInstall(){const el=$('install');if(!el)return;let x='';
+function renderInstall(){const el=$('install');if(!el)return;let x='',b='';
   if(canLink&&!standalone()){
-    if(deferred)x='<div class="instalar"><button type="button" class="btn quiet small" data-act="install" data-fk="inst"><span aria-hidden="true">📲</span> Instalar como app</button></div>';
+    if(deferred)b='<button type="button" class="btn quiet small" data-act="install" data-fk="inst" aria-label="Instalar como app"><span aria-hidden="true">📲</span> Instalar app</button>';
     else if(/iphone|ipad|ipod/i.test(navigator.userAgent)&&!(S&&S.hideInstall))x='<div class="instalar"><p><span aria-hidden="true">📲</span> Para instalarla en el iPhone, abrila en Safari, tocá Compartir y elegí “Agregar a inicio”.</p><button type="button" class="btn quiet small" data-act="install-hide" data-fk="insth">Entendido</button></div>';}
-  el.innerHTML=x;}
+  el.innerHTML=x;document.querySelectorAll('.inst-slot').forEach(s=>{s.innerHTML=b;});}
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferred=e;renderInstall();});
 addEventListener('appinstalled',()=>{deferred=null;renderInstall();});
 /* Fuera de Claude, deja una copia guardada para que la app abra sin internet */
