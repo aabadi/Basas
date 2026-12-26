@@ -172,8 +172,8 @@ button{cursor:pointer;touch-action:manipulation}
         <option value="pen" selected>Resta por cada baza de diferencia</option>
       </select>
     </div>
-    <div class="field" id="pen-field"><label for="cfg-pen">Puntos que resta cada baza de diferencia</label><input id="cfg-pen" class="inp" type="number" inputmode="numeric" min="0" max="999" value="1"></div>
-    <p class="hint" id="score-hint">Con estas reglas, pedir 2 y hacer 2 da +16. Pedir 2 y hacer 3 da −1.</p>
+    <div class="field" id="pen-field"><label for="cfg-pen">Puntos que resta cada baza de diferencia</label><input id="cfg-pen" class="inp" type="number" inputmode="numeric" min="0" max="999" value="3"></div>
+    <p class="hint" id="score-hint">Con estas reglas, pedir 2 y hacer 2 da +16. Pedir 2 y hacer 3 da −3.</p>
   </div>
 
   <button type="button" class="btn primary big" data-act="start" data-fk="start"><span aria-hidden="true">▶️</span> Empezar partida</button>
@@ -356,7 +356,7 @@ async function pasar(){const code=enc(pack()),text=canLink?location.origin+locat
   if(canLink&&navigator.share){try{await navigator.share({title:'Partida de Bazas',text:'Seguí anotando esta partida de Bazas',url:text});return;}catch(e){if(e&&e.name==='AbortError')return;}}
   let copied=false;try{await navigator.clipboard.writeText(text);copied=true;}catch(e){}
   share={text,copied,code:!canLink};render();}
-const defaults=()=>({v:1,dv:5,theme:'dark',view:'setup',players:['','','',''],cfg:{deck:'poker',max:12,custom:[],seq:'updown',hit:10,per:3,miss:'pen',pen:1,lock:true,dealer:0},g:null});
+const defaults=()=>({v:1,dv:6,theme:'dark',view:'setup',players:['','','',''],cfg:{deck:'poker',max:12,custom:[],seq:'updown',hit:10,per:3,miss:'pen',pen:3,lock:true,dealer:0},g:null});
 
 /* Reglas */
 function seq(c){if(c.seq==='custom')return (c.custom||[]).slice();
@@ -566,7 +566,7 @@ function start(d){let s=d&&d.v===1?d:null;
   S=ok?s:defaults();
   if(S.view==='game'&&!S.g)S.view='setup';
   if(S.cfg.deck!=='poker')S.cfg.deck='esp';if(S.g&&S.g.cfg.deck!=='poker')S.g.cfg.deck='esp';
-  const dv=S.dv|0;if(dv<2)S.cfg.deck='poker';if(dv<3)S.cfg.miss='pen';if(dv<4)S.cfg.per=3;if(dv<5)S.cfg.max=limit();S.dv=5;
+  const dv=S.dv|0;if(dv<2)S.cfg.deck='poker';if(dv<3)S.cfg.miss='pen';if(dv<4)S.cfg.per=3;if(dv<5)S.cfg.max=limit();if(dv<6)S.cfg.pen=3;S.dv=6;
   if(S.g&&!Array.isArray(S.g.start))S.g.start=S.g.names.map(()=>0);
   if(S.g&&!Array.isArray(S.g.out))S.g.out=S.g.names.map(()=>false);
   if(S.g&&typeof S.g.dl!=='number')S.g.dl=(S.g.cfg.dealer+S.g.rounds.length)%S.g.names.length;
