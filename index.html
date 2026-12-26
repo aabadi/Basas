@@ -46,6 +46,8 @@ button{cursor:pointer;touch-action:manipulation}
 .top h1{font-size:46px;font-weight:800;letter-spacing:-.03em}
 .temab{flex:none;width:46px;height:46px;border-radius:12px;border:1.5px solid var(--raya);background:var(--carta);font-size:22px;line-height:1;padding:0}
 .temab:active{background:var(--raya)}
+.instalar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:14px;color:var(--tinta-2)}
+.instalar p{flex:1 1 200px}
 .btn{min-height:46px;padding:0 16px;border-radius:10px;border:1.5px solid var(--tinta);background:transparent;font-weight:600;transition:transform .08s}
 .btn:active{transform:scale(.98)}
 .btn.primary{background:var(--tinta);color:var(--carta)}
@@ -62,6 +64,7 @@ button{cursor:pointer;touch-action:manipulation}
   </div>
   <button type="button" class="temab" id="theme" data-act="theme" data-fk="theme" aria-label="Tema: Sistema. Tocá para cambiar.">🌗</button>
 </header>
+<div id="install"></div>
 <div id="top"></div>
 
 <style>
@@ -450,6 +453,7 @@ ${over?`<p class="hint">Con ${n+1} jugadores entran hasta ${lim2} cartas por man
 
 function render(){const fk=document.activeElement&&document.activeElement.dataset?document.activeElement.dataset.fk:null;
   const game=S.view==='game'&&!!S.g;
+  renderInstall();
   $('setup').hidden=game;$('game').hidden=!game;$('end-btn').hidden=!(game&&S.g.cur);$('add-btn').hidden=!(game&&S.g.cur&&!S.g.edit&&S.g.names.length<8);
   $('top').innerHTML=incoming?`<div class="ask" role="group" aria-label="Partida recibida"><p><strong>Te pasaron una partida.</strong> ${lista(incoming.names.map(esc))}: ${incoming.rounds.length} de ${seq(incoming.cfg).length} manos cerradas. Si la cargás, reemplaza la que tenés en este teléfono.</p><div class="btns"><button type="button" class="btn primary" data-act="in-yes" data-fk="iy">Cargar esa partida</button><button type="button" class="btn quiet" data-act="in-no" data-fk="in">Dejar la mía</button></div></div>`:notice?`<div class="ask" role="status"><p>${esc(notice)}</p><div class="btns"><button type="button" class="btn quiet" data-act="notice-ok" data-fk="nok">Entendido</button></div></div>`:'';
   if(game)renderGame();else renderSetup();
@@ -461,6 +465,8 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(
     if(k==='max')S.cfg.max=clamp(S.cfg.max+d,1,limit());
     else{const ed=k[0]==='e',src=ed?g.edit:g.cur,arr=src[k.replace(/^e/,'')],c=cardsAt(ed?g.edit.i:g.rounds.length);arr[i]=clamp(arr[i]+d,0,c);}}
   else if(a==='theme'){const o=['system','light','dark'];S.theme=o[(o.indexOf(wantTheme()||'system')+1)%3];applyTheme();}
+  else if(a==='install'){if(deferred){const d=deferred;d.prompt();d.userChoice.then(()=>{deferred=null;renderInstall();},()=>{});}return;}
+  else if(a==='install-hide'){S.hideInstall=true;}
   else if(a==='share'){pasar();return;}
   else if(a==='add-open'){if(!g.cur||g.edit)return;
     if(g.cur.phase==='made'){notice='Cerrá primero esta mano. El jugador nuevo entra desde la próxima.';}
@@ -474,7 +480,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(
   else if(a==='notice-ok'){notice=null;}
   else if(a==='paste-load'){const v=$('paste').value.trim(),m=/#p=([^\s]+)/.exec(v),ng=v?readCode(m?m[1]:v):null;
     if(ng){adopt(ng);top=true;}else{notice='Eso no es una partida válida. Revisá que el link o el código esté completo.';top=true;}}
-  else if(a==='reset'){const th=S.theme;S=defaults();S.theme=th;ask=null;notice=null;top=true;}
+  else if(a==='reset'){const th=S.theme,hi=S.hideInstall;S=defaults();S.theme=th;S.hideInstall=hi;ask=null;notice=null;top=true;}
   else if(a==='add-player'){if(S.players.length<8)S.players.push('');}
   else if(a==='rm-player'){if(S.players.length>2){S.players.splice(+b.dataset.i,1);S.cfg.dealer=0;}}
   else if(a==='start'){if(!seq(S.cfg).length){notice='Agregá al menos una mano antes de empezar.';}else{const names=S.players.map((_,i)=>nameOf(i));S.cfg.max=clamp(S.cfg.max,1,limit());S.g={names,cfg:{...S.cfg,custom:S.cfg.custom.slice()},rounds:[],cur:newCur(names.length),edit:null,start:Array(names.length).fill(0)};S.view='game';ask=null;notice=null;}top=true;}
@@ -538,6 +544,16 @@ function start(d){let s=d&&d.v===1?d:null;
   applyTheme();fromHash();save();render();}
 addEventListener('hashchange',()=>{if(!S)return;fromHash();save();render();});
 document.addEventListener('focusin',e=>{if(e.target.id==='share-text')e.target.select();});
+/* Instalar como app: en Android el botón abre el cartel de instalación de Chrome; en iPhone se explica el paso a mano */
+let deferred=null;
+const standalone=()=>{try{return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;}catch(e){return false;}};
+function renderInstall(){const el=$('install');if(!el)return;let x='';
+  if(canLink&&!standalone()){
+    if(deferred)x='<div class="instalar"><button type="button" class="btn quiet small" data-act="install" data-fk="inst"><span aria-hidden="true">📲</span> Instalar como app</button></div>';
+    else if(/iphone|ipad|ipod/i.test(navigator.userAgent)&&!(S&&S.hideInstall))x='<div class="instalar"><p><span aria-hidden="true">📲</span> Para instalarla en el iPhone, abrila en Safari, tocá Compartir y elegí “Agregar a inicio”.</p><button type="button" class="btn quiet small" data-act="install-hide" data-fk="insth">Entendido</button></div>';}
+  el.innerHTML=x;}
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferred=e;renderInstall();});
+addEventListener('appinstalled',()=>{deferred=null;renderInstall();});
 /* Fuera de Claude, deja una copia guardada para que la app abra sin internet */
 if(canLink&&'serviceWorker' in navigator)addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').catch(()=>{});});
 if(window.claude&&window.claude.hot&&window.claude.hot.ready)window.claude.hot.ready(start);else start((window.claude&&window.claude.hot&&window.claude.hot.data)||{});
