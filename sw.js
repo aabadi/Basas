@@ -1,12 +1,12 @@
 /* Anotador de Bazas: guarda una copia para que la app abra sin internet.
    La página se pide primero a la red, así las actualizaciones llegan solas;
    si no hay señal, se usa la copia guardada. */
-const CACHE = 'bazas-v3';
+const CACHE = 'bazas-v4';
 const BASE = ['./', 'manifest.json', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png'];
 
 self.addEventListener('install', e => {
   self.skipWaiting();
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(BASE)).catch(() => {}));
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll(BASE.map(u => new Request(u, { cache: 'reload' })))).catch(() => {}));
 });
 
 self.addEventListener('activate', e => {
@@ -38,10 +38,16 @@ self.addEventListener('fetch', e => {
     return;
   }
 
+  // Íconos y tipografías: se sirve la copia guardada y se actualiza por detrás,
+  // así un ícono nuevo aparece en la visita siguiente.
   e.respondWith(
-    caches.match(r).then(m => m || fetch(r).then(res => {
-      if (res.ok || res.type === 'opaque') { const cp = res.clone(); caches.open(CACHE).then(c => c.put(r, cp)); }
-      return res;
+    caches.open(CACHE).then(c => c.match(r).then(m => {
+      const net = fetch(r).then(res => {
+        if (res.ok || res.type === 'opaque') c.put(r, res.clone());
+        return res;
+      });
+      if (m) { net.catch(() => {}); return m; }
+      return net;
     }))
   );
 });
