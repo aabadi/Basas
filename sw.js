@@ -1,7 +1,7 @@
 /* Anotador de Bazas: guarda una copia para que la app abra sin internet.
    La página se pide primero a la red, así las actualizaciones llegan solas;
    si no hay señal, se usa la copia guardada. */
-const CACHE = 'bazas-v2';
+const CACHE = 'bazas-v3';
 const BASE = ['./', 'manifest.json', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png'];
 
 self.addEventListener('install', e => {
