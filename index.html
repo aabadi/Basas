@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
+<meta name="color-scheme" content="dark light">
 <meta name="theme-color" content="#17223b">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -36,7 +37,7 @@ button{cursor:pointer;touch-action:manipulation}
 .hint{font-size:13.5px;color:var(--tinta-2)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
-<script>window.__ht=document.documentElement.getAttribute('data-theme');try{var t0=JSON.parse(localStorage.getItem('basas-anotador-v1')||'{}').theme;if(t0==='light'||t0==='dark')document.documentElement.setAttribute('data-theme',t0);}catch(e){}</script>
+<script>window.__ht=document.documentElement.getAttribute('data-theme');(function(){var t0;try{t0=(JSON.parse(localStorage.getItem('basas-anotador-v1')||'{}')||{}).theme;}catch(e){}if(t0!=='system')document.documentElement.setAttribute('data-theme',t0==='light'?'light':'dark');})();</script>
 </head>
 <body>
 <main>
@@ -65,7 +66,7 @@ button{cursor:pointer;touch-action:manipulation}
     <p class="eyebrow">Anotador de</p>
     <h1>Bazas</h1>
   </div>
-  <button type="button" class="temab" id="theme" data-act="theme" data-fk="theme" aria-label="Tema: Sistema. Tocá para cambiar.">🌗</button>
+  <button type="button" class="temab" id="theme" data-act="theme" data-fk="theme" aria-label="Tema: Oscuro. Tocá para cambiar.">🌙</button>
 </header>
 <div id="install"></div>
 <div id="top"></div>
@@ -315,7 +316,8 @@ let S, ask=null, share=null, incoming=null, notice=null, adding=null, removing=n
 /* Tema: sistema, claro u oscuro. Si la página está dentro de otra app, "sistema" respeta el tema que ella indique. */
 const TEMAS={system:['🌗','Sistema'],light:['☀️','Claro'],dark:['🌙','Oscuro']};
 const root=document.documentElement;let hostTheme=window.__ht||null;
-const wantTheme=()=>S&&(S.theme==='light'||S.theme==='dark')?S.theme:null;
+/* Sin elección guardada, el tema es oscuro */
+const wantTheme=()=>!S||S.theme==='system'?null:S.theme==='light'?'light':'dark';
 function applyTheme(){const w=wantTheme(),v=w||hostTheme;if(v)root.setAttribute('data-theme',v);else root.removeAttribute('data-theme');const el=$('theme');if(el){const k=w||'system';el.textContent=TEMAS[k][0];el.setAttribute('aria-label','Tema: '+TEMAS[k][1]+'. Tocá para cambiar.');el.title='Tema: '+TEMAS[k][1];}}
 new MutationObserver(()=>{const v=root.getAttribute('data-theme'),w=wantTheme();if(w){if(v!==w){hostTheme=v;applyTheme();}}else hostTheme=v;}).observe(root,{attributes:true,attributeFilter:['data-theme']});
 const canLink=/^https?:$/.test(location.protocol)&&!/claude|anthropic/i.test(location.hostname)&&!window.claude;
@@ -354,7 +356,7 @@ async function pasar(){const code=enc(pack()),text=canLink?location.origin+locat
   if(canLink&&navigator.share){try{await navigator.share({title:'Partida de Bazas',text:'Seguí anotando esta partida de Bazas',url:text});return;}catch(e){if(e&&e.name==='AbortError')return;}}
   let copied=false;try{await navigator.clipboard.writeText(text);copied=true;}catch(e){}
   share={text,copied,code:!canLink};render();}
-const defaults=()=>({v:1,dv:5,view:'setup',players:['','','',''],cfg:{deck:'poker',max:12,custom:[],seq:'updown',hit:10,per:3,miss:'pen',pen:1,lock:true,dealer:0},g:null});
+const defaults=()=>({v:1,dv:5,theme:'dark',view:'setup',players:['','','',''],cfg:{deck:'poker',max:12,custom:[],seq:'updown',hit:10,per:3,miss:'pen',pen:1,lock:true,dealer:0},g:null});
 
 /* Reglas */
 function seq(c){if(c.seq==='custom')return (c.custom||[]).slice();
@@ -507,7 +509,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(
   else if(a==='notice-ok'){notice=null;}
   else if(a==='paste-load'){const v=$('paste').value.trim(),m=/#p=([^\s]+)/.exec(v),ng=v?readCode(m?m[1]:v):null;
     if(ng){adopt(ng);top=true;}else{notice='Eso no es una partida válida. Revisá que el link o el código esté completo.';top=true;}}
-  else if(a==='reset'){const th=S.theme,hi=S.hideInstall;S=defaults();S.theme=th;S.hideInstall=hi;ask=null;notice=null;top=true;}
+  else if(a==='reset'){const th=S.theme,hi=S.hideInstall;S=defaults();S.theme=th||'dark';S.hideInstall=hi;ask=null;notice=null;top=true;}
   else if(a==='add-player'){if(S.players.length<8){S.players.push('');S.cfg.max=limit();}}
   else if(a==='rm-player'){if(S.players.length>2){S.players.splice(+b.dataset.i,1);S.cfg.dealer=0;S.cfg.max=limit();}}
   else if(a==='start'){if(!seq(S.cfg).length){notice='Agregá al menos una mano antes de empezar.';}else{const names=S.players.map((_,i)=>nameOf(i));S.cfg.max=clamp(S.cfg.max,1,limit());S.g={names,cfg:{...S.cfg,custom:S.cfg.custom.slice()},rounds:[],cur:newCur(names.length),edit:null,start:Array(names.length).fill(0),out:names.map(()=>false),dl:clamp(S.cfg.dealer,0,names.length-1)};S.view='game';ask=null;notice=null;}top=true;}
