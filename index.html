@@ -28,6 +28,7 @@ button{cursor:pointer;touch-action:manipulation}
 .hint{font-size:13.5px;color:var(--tinta-2)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
+<script>window.__ht=document.documentElement.getAttribute('data-theme');try{var t0=JSON.parse(localStorage.getItem('basas-anotador-v1')||'{}').theme;if(t0==='light'||t0==='dark')document.documentElement.setAttribute('data-theme',t0);}catch(e){}</script>
 </head>
 <body>
 <main>
@@ -35,6 +36,8 @@ button{cursor:pointer;touch-action:manipulation}
 <style>
 .top{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;padding-top:4px}
 .top h1{font-size:46px;font-weight:800;letter-spacing:-.03em}
+.temab{flex:none;width:46px;height:46px;border-radius:12px;border:1.5px solid var(--raya);background:var(--carta);font-size:22px;line-height:1;padding:0}
+.temab:active{background:var(--raya)}
 .btn{min-height:46px;padding:0 16px;border-radius:10px;border:1.5px solid var(--tinta);background:transparent;font-weight:600;transition:transform .08s}
 .btn:active{transform:scale(.98)}
 .btn.primary{background:var(--tinta);color:var(--carta)}
@@ -49,6 +52,7 @@ button{cursor:pointer;touch-action:manipulation}
     <p class="eyebrow">Anotador de</p>
     <h1>Bazas</h1>
   </div>
+  <button type="button" class="temab" id="theme" data-act="theme" data-fk="theme" aria-label="Tema: Sistema. Tocá para cambiar.">🌗</button>
 </header>
 <div id="top"></div>
 
@@ -284,6 +288,12 @@ const pl=(n,one,many)=>n===1?one:many;
 const lista=a=>a.length<2?a.join(''):a.slice(0,-1).join(', ')+' y '+a[a.length-1];
 
 let S, ask=null, share=null, incoming=null, notice=null;
+/* Tema: sistema, claro u oscuro. Si la página está dentro de otra app, "sistema" respeta el tema que ella indique. */
+const TEMAS={system:['🌗','Sistema'],light:['☀️','Claro'],dark:['🌙','Oscuro']};
+const root=document.documentElement;let hostTheme=window.__ht||null;
+const wantTheme=()=>S&&(S.theme==='light'||S.theme==='dark')?S.theme:null;
+function applyTheme(){const w=wantTheme(),v=w||hostTheme;if(v)root.setAttribute('data-theme',v);else root.removeAttribute('data-theme');const el=$('theme');if(el){const k=w||'system';el.textContent=TEMAS[k][0];el.setAttribute('aria-label','Tema: '+TEMAS[k][1]+'. Tocá para cambiar.');el.title='Tema: '+TEMAS[k][1];}}
+new MutationObserver(()=>{const v=root.getAttribute('data-theme'),w=wantTheme();if(w){if(v!==w){hostTheme=v;applyTheme();}}else hostTheme=v;}).observe(root,{attributes:true,attributeFilter:['data-theme']});
 const canLink=/^https?:$/.test(location.protocol)&&!/claude|anthropic/i.test(location.hostname)&&!window.claude;
 
 /* Pasar la partida: viaja entera dentro de un link o de un código */
@@ -414,6 +424,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(
   if(a==='st'){const k=b.dataset.k,i=+b.dataset.i,d=+b.dataset.d;
     if(k==='max')S.cfg.max=clamp(S.cfg.max+d,1,limit());
     else{const ed=k[0]==='e',src=ed?g.edit:g.cur,arr=src[k.replace(/^e/,'')],c=cardsAt(ed?g.edit.i:g.rounds.length);arr[i]=clamp(arr[i]+d,0,c);}}
+  else if(a==='theme'){const o=['system','light','dark'];S.theme=o[(o.indexOf(wantTheme()||'system')+1)%3];applyTheme();}
   else if(a==='share'){pasar();return;}
   else if(a==='share-close'){share=null;}
   else if(a==='in-yes'){if(incoming)adopt(incoming);top=true;}
@@ -421,7 +432,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(
   else if(a==='notice-ok'){notice=null;}
   else if(a==='paste-load'){const v=$('paste').value.trim(),m=/#p=([^\s]+)/.exec(v),ng=v?readCode(m?m[1]:v):null;
     if(ng){adopt(ng);top=true;}else{notice='Eso no es una partida válida. Revisá que el link o el código esté completo.';top=true;}}
-  else if(a==='reset'){S=defaults();ask=null;notice=null;top=true;}
+  else if(a==='reset'){const th=S.theme;S=defaults();S.theme=th;ask=null;notice=null;top=true;}
   else if(a==='add-player'){if(S.players.length<8)S.players.push('');}
   else if(a==='rm-player'){if(S.players.length>2){S.players.splice(+b.dataset.i,1);S.cfg.dealer=0;}}
   else if(a==='start'){if(!seq(S.cfg).length){notice='Agregá al menos una mano antes de empezar.';}else{const names=S.players.map((_,i)=>nameOf(i));S.cfg.max=clamp(S.cfg.max,1,limit());S.g={names,cfg:{...S.cfg,custom:S.cfg.custom.slice()},rounds:[],cur:newCur(names.length),edit:null};S.view='game';ask=null;notice=null;}top=true;}
@@ -466,7 +477,7 @@ function start(d){let s=d&&d.v===1?d:null;
   const dv=S.dv|0;if(dv<2)S.cfg.deck='poker';if(dv<3)S.cfg.miss='pen';if(dv<4)S.cfg.per=3;S.dv=4;
   if(!Array.isArray(S.cfg.custom))S.cfg.custom=[];if(S.g&&!Array.isArray(S.g.cfg.custom))S.g.cfg.custom=[];
   if(window.claude&&window.claude.hot&&window.claude.hot.snapshot)window.claude.hot.snapshot(()=>S);
-  fromHash();save();render();}
+  applyTheme();fromHash();save();render();}
 addEventListener('hashchange',()=>{if(!S)return;fromHash();save();render();});
 document.addEventListener('focusin',e=>{if(e.target.id==='share-text')e.target.select();});
 if(window.claude&&window.claude.hot&&window.claude.hot.ready)window.claude.hot.ready(start);else start((window.claude&&window.claude.hot&&window.claude.hot.data)||{});
